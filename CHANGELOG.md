@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Added the `media` module: grid, strip, card, hero and pager styles over a documented `data-slot` contract. Requesting `media` also loads `float`, and the style guide's **Media** section shows the contract.
 
+### Fixed
+
+- A `data-slot` element with the `hidden` attribute now stays hidden. Slot styles such as the callout's `display: grid` had overridden it, so a hidden callout showed as an empty box.
+
 ## [2.0.0] - 2026-11-25
 
 ### Added

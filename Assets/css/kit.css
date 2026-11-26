@@ -1494,6 +1494,11 @@ code {
   color: var(--card-foreground, #333);
 }
 
+/* A slot's own display (callout's grid, say) outranks the UA [hidden] rule. */
+[data-slot][hidden] {
+  display: none !important;
+}
+
 [data-slot="pill"],
 [data-slot="callout"] > strong {
   color: color-mix(in srgb, var(--c, #555) 60%, var(--foreground, #222));

@@ -89,6 +89,13 @@ class CssContractTest extends Base
         }
     }
 
+    public function testHiddenAttributeWinsOverEverySlotDisplay(): void
+    {
+        // [data-slot="callout"] { display: grid } and friends outrank the UA [hidden] rule.
+        $css = preg_replace('~/\*.*?\*/~s', '', $this->css('kit.css'));
+        $this->assertMatchesRegularExpression('/(?:^|\})\s*\[data-slot\]\[hidden\]\s*\{\s*display:\s*none\s*!important;?\s*\}/', $css);
+    }
+
     public function testPluginRegistersTheTokenStylesheetBeforeTheKit(): void
     {
         (new Plugin($this->container))->initialize();
