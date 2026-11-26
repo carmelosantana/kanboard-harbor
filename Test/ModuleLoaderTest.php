@@ -83,6 +83,25 @@ class ModuleLoaderTest extends Base
         $this->assertAssets($hook, ['board'], []);
     }
 
+    /** @dataProvider mediaRequests */
+    public function testMediaLoadsWithFloatEachOnceAndNoScriptOfItsOwn(array $requested): void
+    {
+        $hook = new Hook();
+        $hook->on('kit:modules', static fn (): array => $requested);
+
+        (new ModuleLoader($hook, $this->container['logger']))->register('MediaController', 'Example');
+
+        $this->assertAssets($hook, ['float', 'media'], ['float']);
+    }
+
+    public static function mediaRequests(): array
+    {
+        return [
+            'media alone' => [['media']],
+            'media and float' => [['media', 'float']],
+        ];
+    }
+
     public function testHarborRequestsBoardForTheCoreBoardController(): void
     {
         (new Plugin($this->container))->initialize();

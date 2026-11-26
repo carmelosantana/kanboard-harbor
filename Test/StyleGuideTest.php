@@ -11,7 +11,7 @@ use Symfony\Contracts\EventDispatcher\Event;
 
 class StyleGuideTest extends Base
 {
-    private const MODULES = ['board', 'activity', 'float', 'chat', 'charts', 'ops', 'nav'];
+    private const MODULES = ['board', 'activity', 'float', 'chat', 'charts', 'ops', 'nav', 'media'];
 
     public function testStyleGuideRequestsEveryModuleThroughTheHook(): void
     {

@@ -7,7 +7,7 @@ use Psr\Log\LoggerInterface;
 
 final class ModuleLoader
 {
-    private const MODULES = ['board', 'activity', 'float', 'chat', 'charts', 'ops', 'nav'];
+    private const MODULES = ['board', 'activity', 'float', 'chat', 'charts', 'ops', 'nav', 'media'];
 
     public function __construct(
         private readonly Hook $hook,
@@ -20,7 +20,7 @@ final class ModuleLoader
     {
         $requested = [];
         $this->hook->merge('kit:modules', $requested, [$controller, $plugin]);
-        if (in_array('chat', $requested, true)) {
+        if (in_array('chat', $requested, true) || in_array('media', $requested, true)) {
             array_unshift($requested, 'float');
         }
 
