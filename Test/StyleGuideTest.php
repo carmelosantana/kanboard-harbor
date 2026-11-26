@@ -73,7 +73,7 @@ class StyleGuideTest extends Base
     public function testStyleGuideRendersTheMediaContract(): void
     {
         $xpath = $this->renderStyleGuide();
-        $sections = $xpath->query("//section[.//*[@data-slot='media-grid']][not(.//section)]");
+        $sections = $xpath->query("//section[@id='style-guide-media']");
         $this->assertSame(1, $sections->length);
         $section = $sections->item(0);
         $has = fn (string $query): int => $xpath->query($query, $section)->length;
@@ -107,7 +107,7 @@ class StyleGuideTest extends Base
     public function testMediaExampleHasNoInlineStyleHandlerOrFocusableHero(): void
     {
         $xpath = $this->renderStyleGuide();
-        $section = $xpath->query("//section[.//*[@data-slot='media-grid']][not(.//section)]")->item(0);
+        $section = $xpath->query("//section[@id='style-guide-media']")->item(0);
         $this->assertNotNull($section);
 
         $this->assertSame(0, $xpath->query('.//@style', $section)->length, 'style attribute');
