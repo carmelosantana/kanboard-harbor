@@ -96,6 +96,15 @@ class CssContractTest extends Base
         $this->assertMatchesRegularExpression('/(?:^|\})\s*\[data-slot\]\[hidden\]\s*\{\s*display:\s*none\s*!important;?\s*\}/', $css);
     }
 
+    public function testLightThemeStageRemapsTheCoreHeadingColour(): void
+    {
+        // Core colours h1-h3 with --color-primary, which tokens.css resolves at :root to the
+        // light foreground. The stage's dark tokens have to re-point it at their own foreground.
+        $css = preg_replace('~/\*.*?\*/~s', '', $this->css('kit-float.css'));
+        $this->assertSame(1, preg_match('/(?:^|\})\s*html\.theme-light \[data-slot="stage"\]\s*\{([^}]*)\}/', $css, $block));
+        $this->assertMatchesRegularExpression('/(?:^|;)\s*--color-primary:\s*var\(--foreground[,)]/', $block[1]);
+    }
+
     public function testPluginRegistersTheTokenStylesheetBeforeTheKit(): void
     {
         (new Plugin($this->container))->initialize();

@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A `data-slot` element with the `hidden` attribute now stays hidden. Slot styles such as the callout's `display: grid` had overridden it, so a hidden callout showed as an empty box.
+- Headings inside a stage or hero are now light in the light theme. The stage's dark tokens remap `--color-primary`, which core uses for `h1`–`h3`, so titles no longer render dark on the dark stage.
 
 ## [2.0.0] - 2026-11-25
 

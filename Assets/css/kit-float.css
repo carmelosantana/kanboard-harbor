@@ -21,6 +21,7 @@ html.theme-light [data-slot="stage"] {
   --border: var(--stage-dark-border, hsl(270 10% 25%));
   --muted: var(--stage-dark-muted, hsl(270 10% 30%));
   --card-foreground: var(--foreground, #ece6df);
+  --color-primary: var(--foreground, #ece6df);
   --popover: var(--card, #111f2c);
   --popover-foreground: var(--foreground, #ece6df);
   --secondary-foreground: var(--foreground, #ece6df);
