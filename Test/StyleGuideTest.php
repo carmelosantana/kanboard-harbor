@@ -70,6 +70,75 @@ class StyleGuideTest extends Base
         (new Runner($this->container))->execute();
     }
 
+    public function testStyleGuideRendersTheMediaContract(): void
+    {
+        $xpath = $this->renderStyleGuide();
+        $sections = $xpath->query("//section[.//*[@data-slot='media-grid']][not(.//section)]");
+        $this->assertSame(1, $sections->length);
+        $section = $sections->item(0);
+        $has = fn (string $query): int => $xpath->query($query, $section)->length;
+
+        foreach ([
+            'media-grid', 'media-card', 'media-card-link', 'media-card-art', 'media-card-title',
+            'media-card-meta', 'media-card-action', 'media-hero-art', 'media-hero-body', 'pager', 'pill',
+        ] as $slot) {
+            $this->assertGreaterThan(0, $has(".//*[@data-slot='$slot']"), $slot);
+        }
+        foreach (['grid', 'strip'] as $layout) {
+            $this->assertSame(1, $has(".//ul[@data-slot='media-grid'][@data-layout='$layout'][@aria-label]"), $layout);
+        }
+        foreach (['square', 'poster'] as $ratio) {
+            $this->assertGreaterThan(0, $has(".//li[@data-slot='media-card'][@data-ratio='$ratio']"), $ratio);
+        }
+        $this->assertGreaterThan(0, $has(".//*[@data-slot='media-card-art'][not(node())]"), 'placeholder art');
+        $this->assertGreaterThan(0, $has(".//*[@data-slot='media-card-art']/img[@alt=''][@loading='lazy']"), 'art image');
+        $this->assertSame(0, $has(".//*[@data-slot='media-card-link']//*[@data-slot='media-card-action']"), 'action inside the link');
+        $this->assertSame(1, $has(".//div[@data-slot='stage'][@data-kind='hero'][img[@data-slot='media-hero-art']][div[@data-slot='media-hero-body']/h2]"), 'hero');
+        $this->assertSame(1, $has(".//nav[@data-slot='pager'][@aria-label='Pagination'][.//a[@rel='prev']][.//a[@rel='next']]"), 'pager');
+
+        $code = $xpath->query('.//pre/code', $section);
+        $this->assertSame(1, $code->length, 'the contract as code');
+        $this->assertSame(0, $xpath->query('*', $code->item(0))->length, 'the contract is escaped text');
+        foreach (['<ul data-slot="media-grid"', '<li data-slot="media-card"', '<div data-slot="stage" data-kind="hero">', '<nav data-slot="pager"'] as $markup) {
+            $this->assertStringContainsString($markup, $code->item(0)->textContent);
+        }
+    }
+
+    public function testMediaExampleHasNoInlineStyleHandlerOrFocusableHero(): void
+    {
+        $xpath = $this->renderStyleGuide();
+        $section = $xpath->query("//section[.//*[@data-slot='media-grid']][not(.//section)]")->item(0);
+        $this->assertNotNull($section);
+
+        $this->assertSame(0, $xpath->query('.//@style', $section)->length, 'style attribute');
+        $this->assertSame(0, $xpath->query(".//@*[starts-with(name(), 'on')]", $section)->length, 'inline handler');
+        $this->assertSame(0, $xpath->query(".//*[@data-kind='hero'][@tabindex]", $section)->length, 'focusable hero');
+
+        $source = (string) file_get_contents(__DIR__ . '/../Template/style_guide/media.php');
+        $this->assertDoesNotMatchRegularExpression('/\bstyle\s*=/i', $source);
+        $this->assertDoesNotMatchRegularExpression('#\son[a-z]+\s*=#i', $source);
+        $this->assertDoesNotMatchRegularExpression('/\btabindex\s*=/i', $source);
+    }
+
+    private function renderStyleGuide(): DOMXPath
+    {
+        $this->routeStyleGuide();
+        $html = '';
+        $response = $this->createMock(Response::class);
+        $this->container['response'] = $response;
+        $response->expects($this->once())->method('html')->with($this->callback(function (string $page) use (&$html): bool {
+            $html = $page;
+            return true;
+        }));
+
+        (new Runner($this->container))->execute();
+
+        $document = new DOMDocument();
+        $document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING);
+
+        return new DOMXPath($document);
+    }
+
     private function routeStyleGuide(): void
     {
         (new Plugin($this->container))->initialize();

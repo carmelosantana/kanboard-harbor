@@ -20,6 +20,7 @@ succeeds **ShadcnTheme**, which it replaces (`"replaces": ["ShadcnTheme"]`).
 | **Charts** (`charts`) | Stat tiles, sparklines, line charts with a shared scale and a readable table, and capacity usage bars. |
 | **Operations** (`ops`) | Status badges with icons and words, data tables, job step lists, service tiles, SSE log viewers, and approval countdowns. |
 | **Navigation** (`nav`) | Collapsible breadcrumbs and a date-range picker with relative presets and a custom calendar. The app shell and deferred skeletons are in kit core. |
+| **Media** (`media`) | Poster and album grids, scrolling strips, media cards, a dark hero, and a pager, styled over a frozen `data-slot` markup contract. Player video and audio fill the stage. |
 | **Actions** | Plugins register actions through the `kit:actions` hook, and Harbor's own routes re-check permission through the registry on every run. Harbor renders its subtask actions as a menu. General plugin action menus and the `/` palette come in a later phase (spec D11). |
 | **Subtask status** | Clicking a subtask's checkbox opens a menu: Mark done, Start working, Back to todo. Each choice sets one status, with no cycling. Timers start and stop as in core. The row locks while the request is in flight, and an Undo toast follows. |
 
@@ -59,6 +60,7 @@ The optional `states_from` map supplies the state names Harbor evaluates against
 | `charts` | Stat tiles, sparklines, line charts with a readable table, and capacity usage bars. |
 | `ops` | Status badges, data tables, step lists, service tiles, SSE log viewers, and approval countdowns. |
 | `nav` | Collapsible breadcrumbs and date-range pickers. |
+| `media` | Media grids and strips, media cards, the hero, and the pager (CSS only; write the contract markup yourself). |
 
 Request surface assets from `initialize()` with a `kit:modules` listener. Return module names for
 the routes that render those components and an empty array elsewhere. Core controllers have a
@@ -70,8 +72,14 @@ $this->hook->on('kit:modules', static fn (string $controller, ?string $plugin): 
 );
 ```
 
-Harbor registers each requested asset once per page. The `chat` module also loads `float`.
+Harbor registers each requested asset once per page. The `chat` and `media` modules also load `float`.
 Tokens and kit core are available on every page with Harbor enabled.
+
+The `media` module has no PHP helpers. Write its markup in your own templates, following the frozen
+`data-slot` contract shown, with live examples, in **Settings → Harbor → Style guide → Media**: `media-grid`
+(`data-layout` `grid` or `strip`), `media-card` (`data-ratio` `square` or `poster`) with `media-card-link`,
+`media-card-art` (empty for a placeholder), `media-card-title`, `media-card-meta` and `media-card-action`, a
+`stage` with `data-kind="hero"` holding `media-hero-art` and `media-hero-body`, and a `pager`.
 
 Design spec: `docs/specs/2026-11-23-harbor-design-system-design.md` in the suite repository.
 

@@ -2,6 +2,7 @@
 <?= $this->render('Harbor:config/style_guide', compact('query', 'matches', 'count')) ?>
 <?= $this->render('Harbor:style_guide/activity') ?>
 <?= $this->render('Harbor:style_guide/float') ?>
+<?= $this->render('Harbor:style_guide/media') ?>
 <?= $this->render('Harbor:style_guide/chat', ['action' => $this->url->to('HarborStyleGuideController', 'show', $route, 'style-guide-chat')]) ?>
 <?= $this->render('Harbor:style_guide/charts') ?>
 <?= $this->render('Harbor:style_guide/operations', [
