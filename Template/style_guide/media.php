@@ -70,8 +70,8 @@ HTML;
                 <span data-slot="media-card-art"><img src="<?= $this->text->e($art(400, 600, $from, $to)) ?>" alt="" loading="lazy" decoding="async"></span>
                 <span data-slot="media-card-title"><?= $this->text->e($title) ?></span>
             </a>
-            <span data-slot="pill" data-tone="neutral"><?= $this->text->e($players) ?></span>
             <span data-slot="media-card-meta"><?= t('Your best') ?> 640</span>
+            <span data-slot="pill" data-tone="neutral"><?= $this->text->e($players) ?></span>
         </li>
         <?php endforeach ?>
     </ul>
