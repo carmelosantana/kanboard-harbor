@@ -102,6 +102,26 @@ class ModuleLoaderTest extends Base
         ];
     }
 
+    public function testNonStringModuleNamesAreSkippedWithoutAPhpError(): void
+    {
+        $hook = new Hook();
+        $hook->on('kit:modules', static fn (): array => [['x'], null, 'media']);
+        $errors = [];
+        set_error_handler(static function (int $level, string $message) use (&$errors): bool {
+            $errors[] = $message;
+            return true;
+        });
+
+        try {
+            (new ModuleLoader($hook, $this->container['logger']))->register('MediaController', 'Example');
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $errors);
+        $this->assertAssets($hook, ['float', 'media'], ['float']);
+    }
+
     public function testHarborRequestsBoardForTheCoreBoardController(): void
     {
         (new Plugin($this->container))->initialize();

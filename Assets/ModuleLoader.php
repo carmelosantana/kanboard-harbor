@@ -27,7 +27,7 @@ final class ModuleLoader
         $registered = [];
         foreach ($requested as $module) {
             if (!in_array($module, self::MODULES, true)) {
-                $this->logger->warning('Harbor skipped an unknown kit:modules name.', ['module' => $module]);
+                $this->logger->warning('Harbor skipped an unknown kit:modules name.', ['module' => is_string($module) ? $module : get_debug_type($module)]);
                 continue;
             }
             if (isset($registered[$module])) {
