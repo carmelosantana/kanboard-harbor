@@ -19,6 +19,7 @@
   grid-auto-columns: minmax(8.5rem, 10rem);
   overflow-x: auto;
   overscroll-behavior-x: contain;
+  contain: inline-size;
   scroll-snap-type: x mandatory;
   padding-bottom: var(--space-2, .5rem);
 }

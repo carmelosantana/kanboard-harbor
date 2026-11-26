@@ -69,6 +69,11 @@ class MediaContractTest extends Base
         $this->assertArrayHasKey('scroll-snap-align', $this->rule(self::STRIP . ' > ' . self::CARD));
     }
 
+    public function testStripDoesNotWidenAnUnboundedParent(): void
+    {
+        $this->assertSame('inline-size', $this->rule(self::STRIP)['contain'] ?? null);
+    }
+
     public function testCardLinkShowsTheFocusRing(): void
     {
         $this->assertStringStartsWith('2px solid var(--ring,', $this->rule('[data-slot="media-card-link"]:focus-visible')['outline'] ?? '');
