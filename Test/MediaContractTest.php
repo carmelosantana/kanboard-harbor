@@ -78,7 +78,8 @@ class MediaContractTest extends Base
     {
         $this->assertSame('2 / 3', $this->rule(self::CARD . '[data-ratio="poster"] ' . self::ART)['aspect-ratio'] ?? null);
         $this->assertSame('1', $this->rule(self::CARD . '[data-ratio="square"] ' . self::ART)['aspect-ratio'] ?? null);
-        $this->assertMatchesRegularExpression('/^var\(--muted,/', $this->rule(self::ART . ':empty')['background'] ?? '');
+        // On the base rule: a PHP template leaves whitespace in an empty span, which :empty misses.
+        $this->assertMatchesRegularExpression('/^var\(--muted,/', $this->rule(self::ART)['background'] ?? '');
     }
 
     public function testStageMediaFillsTheWidth(): void

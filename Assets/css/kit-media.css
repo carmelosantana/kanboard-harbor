@@ -64,6 +64,7 @@
   display: block;
   overflow: hidden;
   border-radius: var(--radius, .375rem);
+  background: var(--muted, #f5f5f5);
 }
 
 [data-slot="media-card"][data-ratio="square"] [data-slot="media-card-art"] {
@@ -72,10 +73,6 @@
 
 [data-slot="media-card"][data-ratio="poster"] [data-slot="media-card-art"] {
   aspect-ratio: 2 / 3;
-}
-
-[data-slot="media-card-art"]:empty {
-  background: var(--muted, #f5f5f5);
 }
 
 [data-slot="media-card-art"] > img {
