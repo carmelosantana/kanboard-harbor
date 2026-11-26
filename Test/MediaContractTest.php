@@ -66,6 +66,12 @@ class MediaContractTest extends Base
         $strip = $this->rule(self::STRIP);
         $this->assertSame('auto', $strip['overflow-x'] ?? null);
         $this->assertArrayHasKey('scroll-snap-type', $strip);
+        $this->assertArrayHasKey('scroll-snap-align', $this->rule(self::STRIP . ' > ' . self::CARD));
+    }
+
+    public function testCardLinkShowsTheFocusRing(): void
+    {
+        $this->assertStringStartsWith('2px solid var(--ring,', $this->rule('[data-slot="media-card-link"]:focus-visible')['outline'] ?? '');
     }
 
     public function testGapAndCardPaddingFollowDensity(): void
