@@ -1,0 +1,197 @@
+/*
+ * Harbor media module. Styles the frozen data-slot media contract that plugins
+ * write in their own templates: media-grid (grid or strip), media-card, the
+ * hero stage and the pager. The style guide's Media section shows the markup.
+ */
+
+[data-slot="media-grid"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+  gap: calc(var(--space-4, 1rem) * var(--density, 1));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-slot="media-grid"][data-layout="strip"] {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(8.5rem, 10rem);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  padding-bottom: var(--space-2, .5rem);
+}
+
+[data-slot="media-grid"][data-layout="strip"] > [data-slot="media-card"] {
+  scroll-snap-align: start;
+}
+
+[data-slot="media-card"] {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-1, .25rem) * var(--density, 1));
+  min-width: 0;
+  padding: calc(var(--space-2, .5rem) * var(--density, 1));
+  border: 1px solid var(--border, #e5e5e5);
+  border-radius: var(--radius-lg, .5rem);
+  background: var(--card, #fff);
+  color: var(--card-foreground, #333);
+  box-shadow: var(--shadow-xs, none);
+  transition: box-shadow var(--motion-base, 200ms ease);
+}
+
+[data-slot="media-card"]:hover,
+[data-slot="media-card"]:focus-within {
+  box-shadow: var(--shadow-md, 0 4px 6px -1px rgb(0 0 0 / .1));
+}
+
+[data-slot="media-card-link"] {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-1, .25rem) * var(--density, 1));
+  border-radius: var(--radius, .375rem);
+  color: inherit;
+  text-decoration: none;
+}
+
+[data-slot="media-card-link"]:focus-visible {
+  outline: 2px solid var(--ring, #2472a4);
+  outline-offset: 2px;
+}
+
+[data-slot="media-card-art"] {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius, .375rem);
+}
+
+[data-slot="media-card"][data-ratio="square"] [data-slot="media-card-art"] {
+  aspect-ratio: 1;
+}
+
+[data-slot="media-card"][data-ratio="poster"] [data-slot="media-card-art"] {
+  aspect-ratio: 2 / 3;
+}
+
+[data-slot="media-card-art"]:empty {
+  background: var(--muted, #f5f5f5);
+}
+
+[data-slot="media-card-art"] > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+[data-slot="media-card-title"] {
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+[data-slot="media-card-meta"] {
+  color: var(--muted-foreground, #737373);
+  font-size: .8125rem;
+}
+
+[data-slot="media-card"] > [data-slot="pill"] {
+  align-self: flex-start;
+}
+
+[data-slot="media-card-action"] {
+  align-self: flex-start;
+  margin-top: auto;
+  font-size: .8125rem;
+  font-weight: 500;
+}
+
+[data-slot="stage"] :is(video, audio) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+}
+
+[data-slot="stage"] video {
+  max-height: 80vh;
+  border-radius: var(--radius, .375rem);
+  background: var(--background, #080f16);
+}
+
+[data-slot="stage"][data-kind="hero"] {
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: 30rem;
+  padding: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+[data-slot="stage"][data-kind="hero"] > [data-slot="media-hero-art"] {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+[data-slot="stage"][data-kind="hero"] > [data-slot="media-hero-body"] {
+  position: relative;
+  z-index: 1;
+  padding: var(--space-16, 4rem) var(--space-6, 1.5rem) var(--space-6, 1.5rem);
+  background: linear-gradient(to top, var(--background, #080f16) 30%, color-mix(in srgb, var(--background, #080f16) 60%, transparent) 70%, transparent);
+}
+
+[data-slot="media-hero-body"] > :is(h1, h2) {
+  margin: 0 0 var(--space-2, .5rem);
+  font-size: 2rem;
+  line-height: 1.15;
+}
+
+[data-slot="media-hero-body"] > p {
+  max-width: 40rem;
+  margin: 0 0 var(--space-3, .75rem);
+}
+
+[data-slot="pager"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--space-2, .5rem) * var(--density, 1));
+  margin-top: var(--space-4, 1rem);
+  color: var(--muted-foreground, #737373);
+  font-size: .875rem;
+}
+
+[data-slot="pager"] > div {
+  display: flex;
+  gap: var(--space-2, .5rem);
+}
+
+[data-slot="pager"] a {
+  padding: var(--space-1, .25rem) var(--space-3, .75rem);
+  border: 1px solid var(--border, #e5e5e5);
+  border-radius: var(--radius, .375rem);
+  color: var(--foreground, #333);
+  text-decoration: none;
+}
+
+@media (max-width: 480px) {
+  [data-slot="stage"][data-kind="hero"] {
+    min-height: 20rem;
+  }
+
+  [data-slot="media-hero-body"] > :is(h1, h2) {
+    font-size: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="media-card"] {
+    transition: none;
+  }
+}
