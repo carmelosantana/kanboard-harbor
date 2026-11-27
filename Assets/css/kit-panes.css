@@ -1,0 +1,340 @@
+/* Harbor panes kit. Layout and controls use the active palette from tokens.css. */
+
+/* ── Shell grid ─────────────────────────────────────────────────────────
+ * Sizes are custom properties so a splitter drag or a saved preference
+ * only ever sets --nav-w / --list-w / --list-h / --reader-w on the shell. */
+[data-slot="pane-shell"] {
+  --nav-w: 240px;
+  --list-w: 360px;
+  --list-h: 45%;
+  --rail-w: 48px;
+  --nav-track: var(--nav-w, 240px);
+  --nav-split: 1px;
+  --reader-w: 380px;
+  /* Which pane takes the remaining width: the reader (mail) or the list (chat: data-flex="list"). */
+  --list-track: var(--list-w, 360px);
+  --reader-track: minmax(0, 1fr);
+  --row-pad: calc(10px * var(--density));
+  display: grid;
+  height: 100%;
+  min-height: 0;
+  background: var(--card);
+  color: var(--card-foreground);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+/* Layout: separate list and reader columns. The columns grid is also the fallback. */
+[data-slot="pane-shell"]:where([data-layout="columns"], :not([data-layout])) {
+  grid-template-columns: var(--nav-track, 240px) var(--nav-split, 1px) var(--list-track, 360px) 1px var(--reader-track, minmax(0, 1fr));
+  grid-template-areas:
+    "top top top top top"
+    "nav s1 list s2 reader"
+    "status status status status status";
+}
+[data-slot="pane-shell"] > [data-slot="app-bar"] { grid-area: top; }
+[data-slot="pane-shell"] > [data-slot="status-bar"] { grid-area: status; }
+[data-slot="pane-shell"] > :where([data-pane="nav"]) { grid-area: nav; }
+[data-slot="pane-shell"] > :where([data-pane="list"]) { grid-area: list; }
+[data-slot="pane-shell"] > :where([data-pane="reader"]) { grid-area: reader; }
+[data-slot="pane-shell"] > :where([data-splitter="nav"]) { grid-area: s1; }
+[data-slot="pane-shell"] > :where([data-splitter="list"]) { grid-area: s2; }
+
+/* Layout: list over reader (preview below the list). */
+[data-slot="pane-shell"]:where([data-layout="stacked"]) {
+  grid-template-columns: var(--nav-track, 240px) var(--nav-split, 1px) minmax(0, 1fr);
+  grid-template-rows: auto var(--list-h, 45%) 1px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "top top top"
+    "nav s1 list"
+    "nav s1 s2"
+    "nav s1 reader"
+    "status status status";
+}
+
+/* Layout: list first — the reader replaces the list while an item is open. */
+[data-slot="pane-shell"]:where([data-layout="list-first"]) {
+  grid-template-columns: var(--nav-track, 240px) var(--nav-split, 1px) minmax(0, 1fr);
+  grid-template-areas: "top top top" "nav s1 main" "status status status";
+}
+[data-slot="pane-shell"]:where([data-layout="list-first"]) > :is([data-pane="list"], [data-pane="reader"]) { grid-area: main; }
+[data-slot="pane-shell"]:where([data-layout="list-first"]) > [data-splitter="list"] { display: none; }
+[data-slot="pane-shell"]:where([data-layout="list-first"]):not([data-reading]) > [data-pane="reader"],
+[data-slot="pane-shell"]:where([data-layout="list-first"])[data-reading] > [data-pane="list"] { display: none; }
+
+/* Mirror: navigation on the right; list and reader keep their order. */
+[data-slot="pane-shell"]:where([data-mirror]:not([data-layout])),
+[data-slot="pane-shell"]:where([data-mirror][data-layout="columns"]) {
+  grid-template-columns: var(--list-track, 360px) 1px var(--reader-track, minmax(0, 1fr)) var(--nav-split, 1px) var(--nav-track, 240px);
+  grid-template-areas: "top top top top top" "list s2 reader s1 nav" "status status status status status";
+}
+[data-slot="pane-shell"]:where([data-mirror][data-layout="stacked"]) {
+  grid-template-columns: minmax(0, 1fr) var(--nav-split, 1px) var(--nav-track, 240px);
+  grid-template-areas: "top top top" "list s1 nav" "s2 s1 nav" "reader s1 nav" "status status status";
+}
+[data-slot="pane-shell"]:where([data-mirror][data-layout="list-first"]) {
+  grid-template-columns: minmax(0, 1fr) var(--nav-split, 1px) var(--nav-track, 240px);
+  grid-template-areas: "top top top" "main s1 nav" "status status status";
+}
+[data-slot="pane-shell"][data-flex="list"] { --list-track: minmax(0, 1fr); --reader-track: var(--reader-w, 380px); }
+
+/* The closed reader and its splitter take no space. */
+[data-slot="pane-shell"]:where([data-reader="closed"]:not([data-layout="stacked"], [data-layout="list-first"])) {
+  grid-template-columns: var(--nav-track, 240px) var(--nav-split, 1px) minmax(0, 1fr) 0 0;
+}
+[data-slot="pane-shell"]:where([data-mirror][data-reader="closed"]:not([data-layout="stacked"], [data-layout="list-first"])) {
+  grid-template-columns: minmax(0, 1fr) 0 0 var(--nav-split, 1px) var(--nav-track, 240px);
+}
+[data-slot="pane-shell"]:where([data-reader="closed"][data-layout="stacked"]) {
+  grid-template-rows: auto minmax(0, 1fr) 0 0 auto;
+}
+[data-slot="pane-shell"]:where([data-reader="closed"]:not([data-layout="list-first"])) > :is([data-pane="reader"], [data-splitter="list"]) {
+  display: none;
+}
+
+/* Navigation: full, rail (icons only), hidden. */
+[data-slot="pane-shell"][data-nav="rail"] { --nav-track: var(--rail-w, 48px); }
+[data-slot="pane-shell"][data-nav="rail"] [data-slot="source-list"] :is(.label, .count, h3, .group-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[data-slot="pane-shell"][data-nav="rail"] [data-slot="source-item"] { justify-content: center; padding-inline: 0; }
+[data-slot="pane-shell"][data-nav="rail"] [data-pane="nav"] [data-slot="pane-header"] .title { display: none; }
+[data-slot="pane-shell"][data-nav="hidden"] { --nav-track: 0px; --nav-split: 0px; }
+[data-slot="pane-shell"]:where([data-nav="hidden"]) > :is([data-pane="nav"], [data-splitter="nav"]) { display: none; }
+
+/* ── Panes ─────────────────────────────────────────────────────────────── */
+:where([data-slot="pane-shell"]) [data-slot="pane"] {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--card);
+}
+[data-slot="pane-shell"] > [data-pane="nav"] { background: var(--background); }
+[data-slot="pane-shell"] > [data-focused] > [data-slot="pane-header"] {
+  border-bottom-color: var(--ring);
+}
+:where([data-slot="pane-shell"]) .pane-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+
+:where([data-slot="pane-shell"]) [data-slot="pane-header"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: calc(var(--control-height) + 12px);
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+:where([data-slot="pane-shell"]) [data-slot="pane-header"] .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:where([data-slot="pane-shell"]) [data-slot="pane-header"] .spacer { flex: 1; }
+:where([data-slot="pane-shell"]) .icon-btn {
+  display: inline-grid; place-items: center;
+  min-width: 32px; min-height: 32px; padding: 0 6px;
+  border: 1px solid transparent; border-radius: var(--radius-md);
+  background: none; cursor: pointer;
+}
+:where([data-slot="pane-shell"]) .icon-btn:hover { background: var(--highlight); }
+:where([data-slot="pane-shell"]) .icon-btn svg { width: 16px; height: 16px; }
+:where([data-slot="pane-shell"]) .back-btn { display: none; }
+[data-slot="pane-shell"][data-layout="list-first"] [data-pane="reader"] .back-btn { display: inline-grid; }
+
+/* ── Splitter ─────────────────────────────────────────────────────────── */
+:where([data-slot="pane-shell"]) [data-slot="pane-splitter"] {
+  position: relative;
+  background: var(--border);
+  touch-action: none;
+  z-index: 2;
+}
+:where([data-slot="pane-shell"]) [data-slot="pane-splitter"]::before { /* 9 px hit area over a 1 px line */
+  content: ""; position: absolute; inset: 0 -4px; cursor: col-resize;
+}
+:where([data-slot="pane-shell"]) [data-slot="pane-splitter"][aria-orientation="horizontal"]::before { inset: -4px 0; cursor: row-resize; }
+:where([data-slot="pane-shell"]) [data-slot="pane-splitter"]:hover, :where([data-slot="pane-shell"]) [data-slot="pane-splitter"][data-dragging] { background: var(--ring); }
+:where([data-slot="pane-shell"]) [data-slot="pane-splitter"]:focus-visible { outline-offset: 0; }
+
+
+/* ── Source list (nav) ────────────────────────────────────────────────── */
+:where([data-slot="pane-shell"]) [data-slot="source-list"] { list-style: none; margin: 0; padding: 8px; display: grid; gap: 2px; }
+:where([data-slot="pane-shell"]) [data-slot="source-list"] h3 {
+  margin: 12px 8px 4px; font-size: 12px; line-height: 16px; font-weight: 600;
+  color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .04em;
+}
+:where([data-slot="pane-shell"]) [data-slot="source-item"] {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 32px; padding: 0 8px;
+  border-radius: var(--radius-md);
+  color: inherit; text-decoration: none; cursor: pointer;
+}
+:where([data-slot="pane-shell"]) [data-slot="source-item"]:hover { background: var(--highlight); }
+:where([data-slot="pane-shell"]) [data-slot="source-item"][aria-current="true"] { background: var(--accent); color: var(--accent-foreground); }
+:where([data-slot="pane-shell"]) [data-slot="source-item"] svg { width: 16px; height: 16px; flex: none; }
+:where([data-slot="pane-shell"]) [data-slot="source-item"] .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where([data-slot="pane-shell"]) [data-slot="source-item"] .count { font-size: 12px; font-variant-numeric: tabular-nums; }
+:where([data-slot="pane-shell"]) [data-slot="source-item"][data-unread] .label { font-weight: 600; }
+:where([data-slot="pane-shell"]) .presence { width: 8px; height: 8px; border-radius: 50%; border: 1px solid currentColor; flex: none; }
+:where([data-slot="pane-shell"]) .presence[data-on] { background: var(--success); border-color: var(--success); }
+
+/* ── Item list + rows ─────────────────────────────────────────────────── */
+:where([data-slot="pane-shell"]) [data-slot="item-list"] { list-style: none; margin: 0; padding: 0; }
+:where([data-slot="pane-shell"]) [data-slot="item-row"] {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  grid-template-areas: "dot from date" ". subject subject" ". snippet snippet";
+  column-gap: 8px;
+  padding: var(--row-pad, 10px) 12px;
+  border-bottom: 1px solid var(--row-line);
+  cursor: pointer;
+}
+:where([data-slot="pane-shell"]) [data-slot="item-row"]:hover { background: var(--highlight); }
+:where([data-slot="pane-shell"]) [data-slot="item-row"][aria-selected="true"] { background: var(--accent); color: var(--accent-foreground); }
+:where([data-slot="pane-shell"]) [data-slot="item-row"][aria-selected="true"] :is(.date, .snippet) { color: inherit; }
+:where([data-slot="pane-shell"]) [data-slot="item-row"] .dot { grid-area: dot; align-self: center; width: 8px; height: 8px; border-radius: 50%; }
+:where([data-slot="pane-shell"]) [data-slot="item-row"][data-state~="unread"] .dot { background: var(--primary); }
+:where([data-slot="pane-shell"]) [data-slot="item-row"][aria-selected="true"] .dot { background: currentColor; }
+:where([data-slot="pane-shell"]) [data-slot="item-row"] .from { grid-area: from; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where([data-slot="pane-shell"]) [data-slot="item-row"][data-state~="unread"] :is(.from, .subject) { font-weight: 600; }
+:where([data-slot="pane-shell"]) [data-slot="item-row"] .date { grid-area: date; font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+:where([data-slot="pane-shell"]) [data-slot="item-row"] .subject { grid-area: subject; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where([data-slot="pane-shell"]) [data-slot="item-row"] .snippet {
+  grid-area: snippet; color: var(--muted-foreground); font-size: 13px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+:where([data-slot="pane-shell"]) [data-slot="item-row"] .flags { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: middle; }
+
+/* Row style: one-line (table-like columns). */
+[data-slot="pane-shell"][data-rows="one-line"] [data-slot="item-row"] {
+  grid-template-columns: 12px minmax(80px, 28%) minmax(0, 1fr) auto;
+  grid-template-areas: "dot from subject date";
+  align-items: center;
+}
+[data-slot="pane-shell"][data-rows="one-line"] [data-slot="item-row"] .snippet { display: none; }
+:where([data-slot="pane-shell"]) [data-slot="list-columns"] { display: none; }
+[data-slot="pane-shell"][data-rows="one-line"] [data-slot="list-columns"] {
+  display: grid; grid-template-columns: 12px minmax(80px, 28%) minmax(0, 1fr) auto; column-gap: 8px;
+  padding: 4px 12px; font-size: 12px; font-weight: 600; color: var(--muted-foreground);
+  border-bottom: 1px solid var(--border); flex: none;
+}
+
+/* Density: compact tightens rows and controls (Harbor's --density token). */
+html[data-density="compact"] [data-slot="pane-shell"] { --row-pad: 4px; }
+html[data-density="compact"] :where([data-slot="pane-shell"]) [data-slot="source-item"] { min-height: 26px; }
+html[data-density="compact"] :where([data-slot="pane-shell"]) [data-slot="pane-header"] { min-height: 36px; }
+
+/* ── Reader ───────────────────────────────────────────────────────────── */
+:where([data-slot="pane-shell"]) [data-slot="reader-header"] { padding: 16px 20px 12px; border-bottom: 1px solid var(--row-line); display: grid; gap: 8px; }
+:where([data-slot="pane-shell"]) [data-slot="reader-header"] h2 { margin: 0; font-size: 20px; line-height: 28px; }
+:where([data-slot="pane-shell"]) .byline { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; }
+:where([data-slot="pane-shell"]) .byline .avatar { grid-row: span 2; }
+:where([data-slot="pane-shell"]) .byline .who { font-weight: 600; }
+:where([data-slot="pane-shell"]) .byline .to, :where([data-slot="pane-shell"]) .byline .when { font-size: 13px; color: var(--muted-foreground); }
+:where([data-slot="pane-shell"]) .avatar {
+  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--secondary); color: var(--secondary-foreground); font-weight: 600; font-size: 13px;
+}
+:where([data-slot="pane-shell"]) .avatar.sm { width: 28px; height: 28px; font-size: 12px; }
+:where([data-slot="pane-shell"]) .reader-body { padding: 16px 20px 32px; max-width: 72ch; }
+:where([data-slot="pane-shell"]) .reader-body p { margin: 0 0 12px; }
+:where([data-slot="pane-shell"]) .attachments { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 16px; }
+:where([data-slot="pane-shell"]) .attachment svg { width: 16px; height: 16px; flex: none; }
+:where([data-slot="pane-shell"]) .attachment { display: flex; gap: 8px; align-items: center; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px 10px; font-size: 13px; }
+
+:where([data-slot="pane-shell"]) .pill { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 999px; padding: 0 8px; font-size: 12px; line-height: 18px; }
+:where([data-slot="pane-shell"]) .pill[data-tone="success"] { color: var(--success); border-color: currentColor; }
+:where([data-slot="pane-shell"]) .pill[data-tone="warning"] { color: var(--warning); border-color: currentColor; }
+
+/* Reader empty state */
+:where([data-slot="pane-shell"]) .reader-empty { flex: 1; display: grid; place-content: center; text-align: center; color: var(--muted-foreground); gap: 4px; }
+
+/* ── Chat consumer: list pane becomes a timeline + composer ───────────── */
+:where([data-slot="pane-shell"]) [data-slot="chat-thread"] { list-style: none; margin: 0; padding: 12px 16px; display: grid; gap: 14px; align-content: start; }
+:where([data-slot="pane-shell"]) [data-slot="chat-message"] { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 10px; }
+:where([data-slot="pane-shell"]) [data-slot="chat-message"] .avatar { grid-row: span 2; }
+:where([data-slot="pane-shell"]) [data-slot="chat-message"] .meta { font-size: 12px; color: var(--muted-foreground); }
+:where([data-slot="pane-shell"]) [data-slot="chat-message"] .meta b { color: var(--foreground); font-size: 14px; margin-right: 6px; }
+:where([data-slot="pane-shell"]) [data-slot="chat-message"] .replies { margin-top: 4px; font-size: 12px; background: none; border: 0; padding: 0; color: var(--primary); cursor: pointer; text-align: left; }
+:where([data-slot="pane-shell"]) [data-slot="chat-message"][data-selected] { outline: 1px solid var(--ring); outline-offset: 4px; }
+:where([data-slot="pane-shell"]) .day-rule { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted-foreground); }
+:where([data-slot="pane-shell"]) .day-rule::before, :where([data-slot="pane-shell"]) .day-rule::after { content: ""; flex: 1; height: 1px; background: var(--row-line); }
+:where([data-slot="pane-shell"]) [data-slot="composer"] { border-top: 1px solid var(--border); padding: 10px 12px; flex: none; display: flex; gap: 8px; align-items: end; }
+:where([data-slot="pane-shell"]) [data-slot="composer"] textarea {
+  flex: 1; resize: none; min-height: 40px; font: inherit; color: inherit; padding: 8px 10px;
+  background: var(--input-surface); border: 1px solid var(--input); border-radius: var(--radius-md);
+}
+:where([data-slot="pane-shell"]) .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: var(--control-height); padding: 0 14px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); color: inherit;
+}
+:where([data-slot="pane-shell"]) .btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+
+/* ── App bar + status bar ─────────────────────────────────────────────── */
+:where([data-slot="pane-shell"]) [data-slot="app-bar"] {
+  display: flex; align-items: center; gap: 10px; padding: 6px 12px;
+  border-bottom: 1px solid var(--border); background: var(--background);
+}
+:where([data-slot="pane-shell"]) [data-slot="app-bar"] .brand { font-weight: 700; }
+:where([data-slot="pane-shell"]) [data-slot="app-bar"] .search {
+  flex: 1; max-width: 480px; min-height: 32px; padding: 0 10px; font: inherit; color: inherit;
+  background: var(--input-surface); border: 1px solid var(--input); border-radius: var(--radius-md);
+}
+:where([data-slot="pane-shell"]) [data-slot="app-bar"] .spacer { flex: 1; }
+:where([data-slot="pane-shell"]) [data-slot="status-bar"] {
+  display: flex; align-items: center; gap: 16px; padding: 4px 12px; min-height: 28px;
+  border-top: 1px solid var(--border); background: var(--background);
+  font-size: 12px; color: var(--muted-foreground);
+}
+:where([data-slot="pane-shell"]) [data-slot="status-bar"] .spacer { flex: 1; }
+
+/* ── View menu (the customisation surface) ────────────────────────────── */
+:where([data-slot="pane-shell"]) .view-wrap { position: relative; }
+:where([data-slot="pane-shell"]) [data-slot="view-menu"] {
+  position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 20; width: 280px;
+  background: var(--popover); color: var(--popover-foreground);
+  border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
+  padding: 12px; display: grid; gap: 12px; font-size: 13px;
+}
+:where([data-slot="pane-shell"]) [data-slot="view-menu"] fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+:where([data-slot="pane-shell"]) [data-slot="view-menu"] legend { font-weight: 600; color: var(--foreground); margin-bottom: 4px; }
+:where([data-slot="pane-shell"]) [data-slot="segmented"] { display: flex; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+:where([data-slot="pane-shell"]) [data-slot="segmented"] label { flex: 1; text-align: center; padding: 4px 6px; cursor: pointer; border-left: 1px solid var(--border); white-space: nowrap; }
+:where([data-slot="pane-shell"]) [data-slot="segmented"] label:first-child { border-left: 0; }
+:where([data-slot="pane-shell"]) [data-slot="segmented"] input { position: absolute; opacity: 0; pointer-events: none; }
+:where([data-slot="pane-shell"]) [data-slot="segmented"] label:has(input:checked) { background: var(--accent); color: var(--accent-foreground); }
+:where([data-slot="pane-shell"]) [data-slot="segmented"] label:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: -3px; }
+:where([data-slot="pane-shell"]) .check-row { display: flex; align-items: center; gap: 8px; }
+
+/* ── Narrow viewports ───────────────────────────────────────────────── */
+:where([data-slot="pane-shell"]) .nav-toggle { display: none; }
+@media (max-width: 900px) {
+  [data-slot="pane-shell"]:not([data-nav="hidden"]) { --nav-track: var(--rail-w, 48px); }
+  [data-slot="pane-shell"] [data-slot="source-list"] :is(.label, .count, h3, .group-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  [data-slot="pane-shell"] [data-slot="source-item"] { justify-content: center; padding-inline: 0; }
+  [data-slot="pane-shell"] [data-pane="nav"] [data-slot="pane-header"] .title { display: none; }
+}
+@media (max-width: 640px) {
+  [data-slot="pane-shell"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "top" "main" "status";
+  }
+  [data-slot="pane-shell"] > [data-slot="pane"] { grid-area: main; display: flex; }
+  [data-slot="pane-shell"] > [data-slot="pane-splitter"] { display: none; }
+  [data-slot="pane-shell"]:not([data-nav-open]) > [data-pane="nav"] { display: none; }
+  [data-slot="pane-shell"][data-nav-open] > [data-pane]:not([data-pane="nav"]) { display: none; }
+  [data-slot="pane-shell"]:not([data-reading]) > [data-pane="reader"],
+  [data-slot="pane-shell"][data-reading] > [data-pane="list"] { display: none; }
+  [data-slot="pane-shell"] [data-pane="reader"] .back-btn { display: inline-grid; }
+  [data-slot="pane-shell"] .nav-toggle { display: inline-grid; }
+}
+
+/* ── Forced colours: meaning lives in borders and system colours ──────── */
+@media (forced-colors: active) {
+  :where([data-slot="pane-shell"]) [data-slot="item-row"][aria-selected="true"],
+  :where([data-slot="pane-shell"]) [data-slot="source-item"][aria-current="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  :where([data-slot="pane-shell"]) [data-slot="item-row"][data-state~="unread"] .dot { background: CanvasText; forced-color-adjust: none; }
+  :where([data-slot="pane-shell"]) [data-slot="pane-splitter"] { background: CanvasText; }
+  :where([data-slot="pane-shell"]) [data-slot="segmented"] label:has(input:checked) { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="pane-shell"], [data-slot="pane-shell"] * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

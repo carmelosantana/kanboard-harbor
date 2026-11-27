@@ -1,0 +1,91 @@
+<?php
+
+use PHPUnit\Framework\TestCase;
+
+class PanesCssTest extends TestCase
+{
+    private string $css;
+
+    protected function setUp(): void
+    {
+        $css = file_get_contents(__DIR__ . '/../Assets/css/kit-panes.css');
+        $this->css = preg_replace('~/\*.*?\*/~s', '', $css);
+    }
+
+    public function testEachLayoutDefinesGridAreas(): void
+    {
+        foreach (['columns' => 'nav s1 list s2 reader', 'stacked' => 'nav s1 reader', 'list-first' => 'nav s1 main'] as $layout => $row) {
+            $this->assertRule('[data-layout="' . $layout . '"]', 'grid-template-areas:\s*[^;]*"' . $row . '"', $this->css);
+        }
+    }
+
+    public function testListCanTakeRemainingWidth(): void
+    {
+        $this->assertRule('[data-flex="list"]', '--list-track:\s*minmax\(0,\s*1fr\)\s*;', $this->css);
+    }
+
+    public function testMirroredLayoutsPutNavigationLast(): void
+    {
+        foreach (['list s2 reader s1 nav', 'list s1 nav', 'main s1 nav'] as $row) {
+            $this->assertRule('[data-mirror]', 'grid-template-areas:\s*[^;]*"' . $row . '"', $this->css);
+        }
+    }
+
+    public function testTabletForcesIconRail(): void
+    {
+        $rail = $this->mediaRules('max-width: 900px');
+        $this->assertRule('[data-slot="pane-shell"]', '--nav-track:\s*var\(--rail-w,\s*48px\)\s*;', $rail);
+        $this->assertRule('[data-slot="source-list"]', 'clip-path:\s*inset\(50%\)', $rail);
+    }
+
+    public function testPhoneShowsOnePaneAtATime(): void
+    {
+        $phone = $this->mediaRules('max-width: 640px');
+        $this->assertRule('[data-slot="pane-shell"]', 'grid-template-columns:\s*minmax\(0,\s*1fr\)\s*;', $phone);
+        $this->assertRule(':not([data-nav-open]) > [data-pane="nav"]', 'display:\s*none\s*;', $phone);
+        $this->assertRule('[data-nav-open] > [data-pane]:not([data-pane="nav"])', 'display:\s*none\s*;', $phone);
+        $this->assertRule(':not([data-reading]) > [data-pane="reader"]', 'display:\s*none\s*;', $phone);
+        $this->assertRule('[data-reading] > [data-pane="list"]', 'display:\s*none\s*;', $phone);
+    }
+
+    public function testForcedColorsUseSystemColors(): void
+    {
+        $forced = $this->mediaRules('forced-colors: active');
+        $this->assertRule('[aria-selected="true"]', 'background:\s*Highlight\s*;', $forced);
+        $this->assertRule('[data-slot="pane-splitter"]', 'background:\s*CanvasText\s*;', $forced);
+    }
+
+    public function testReducedMotionDisablesTransitionsAndAnimations(): void
+    {
+        $reduced = $this->mediaRules('prefers-reduced-motion: reduce');
+        $this->assertRule('[data-slot="pane-shell"]', 'transition:\s*none\b', $reduced);
+        $this->assertRule('[data-slot="pane-shell"]', 'animation:\s*none\b', $reduced);
+    }
+
+    public function testPrototypeOnlySelectorsAreAbsent(): void
+    {
+        foreach (['.menu-item', 'data-slot="connect"', '.connect-inner'] as $selector) {
+            $this->assertStringNotContainsString($selector, $this->css);
+        }
+    }
+
+    private function mediaRules(string $condition): string
+    {
+        preg_match(
+            '~@media\s*\(' . preg_quote($condition, '~') . '\)\s*\{((?:[^{}]|\{[^{}]*\})*)\}~',
+            $this->css,
+            $match
+        );
+        $this->assertNotEmpty($match[1] ?? '', 'Expected media rules for ' . $condition);
+
+        return $match[1];
+    }
+
+    private function assertRule(string $selector, string $declaration, string $css): void
+    {
+        $this->assertMatchesRegularExpression(
+            '~' . preg_quote($selector, '~') . '[^{}]*\{[^{}]*' . $declaration . '~',
+            $css
+        );
+    }
+}
