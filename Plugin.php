@@ -229,6 +229,8 @@ class Plugin extends Base
     {
         $this->route->addRoute('harbor/theme/:mode', 'ThemeController', 'set', 'Harbor');
         $this->route->addRoute('harbor/density/:mode', 'DensityController', 'set', 'Harbor');
+        $this->route->addRoute('harbor/panes/:view', 'PanesController', 'save', 'Harbor');
+        $this->route->addRoute('harbor/panes/:view/reset', 'PanesController', 'reset', 'Harbor');
         $this->route->addRoute('harbor/subtask/:subtask_id/status/:status', 'SubtaskStatusController', 'set', 'Harbor');
     }
 
