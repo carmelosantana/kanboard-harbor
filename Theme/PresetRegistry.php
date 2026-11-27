@@ -4,6 +4,7 @@ namespace Kanboard\Plugin\Harbor\Theme;
 
 use Kanboard\Core\Plugin\Hook;
 use Psr\Log\LoggerInterface;
+use Throwable;
 
 final class PresetRegistry
 {
@@ -28,21 +29,36 @@ final class PresetRegistry
     public static function fromHook(Hook $hook, ?LoggerInterface $logger = null): self
     {
         $registry = new self();
-        foreach ($hook->getListeners('harbor:presets') as $listener) {
-            $result = is_callable($listener) ? $listener() : null;
+        foreach ($hook->getListeners('harbor:presets') as $listenerIndex => $listener) {
+            try {
+                $result = $listener();
+            } catch (Throwable $exception) {
+                self::warn($logger, 'Harbor skipped a harbor:presets listener.', [
+                    'listener' => $listenerIndex,
+                    'exception' => $exception,
+                ]);
+                continue;
+            }
+            if ($result === null) {
+                continue;
+            }
+
             $descriptors = is_array($result) && array_is_list($result) ? $result : [$result];
             foreach ($descriptors as $descriptor) {
                 if (!self::isValid($descriptor)) {
-                    $message = 'Harbor skipped an invalid harbor:presets descriptor.';
-                    if ($logger === null) {
-                        error_log($message);
-                    } else {
-                        $logger->warning($message);
-                    }
+                    self::warn($logger, 'Harbor skipped an invalid harbor:presets descriptor.');
                     continue;
                 }
 
-                $registry->presets[$descriptor['id']] = $descriptor;
+                $registry->presets[$descriptor['id']] = [
+                    'id' => $descriptor['id'],
+                    'label' => $descriptor['label'],
+                    'background' => [
+                        'light' => $descriptor['background']['light'],
+                        'dark' => $descriptor['background']['dark'],
+                    ],
+                    'stylesheet' => $descriptor['stylesheet'],
+                ];
             }
         }
 
@@ -59,12 +75,23 @@ final class PresetRegistry
         return $this->presets[$id] ?? $this->presets[self::DEFAULT_ID];
     }
 
+    private static function warn(?LoggerInterface $logger, string $message, array $context = []): void
+    {
+        if ($logger === null) {
+            error_log($message);
+        } else {
+            $logger->warning($message, $context);
+        }
+    }
+
     private static function isValid(mixed $descriptor): bool
     {
         return is_array($descriptor)
             && is_string($descriptor['id'] ?? null)
             && preg_match('~\A[a-z][a-z0-9-]{1,31}\z~', $descriptor['id']) === 1
             && is_string($descriptor['label'] ?? null)
+            && $descriptor['label'] !== ''
+            && mb_strlen($descriptor['label'], 'UTF-8') <= 64
             && is_string($descriptor['stylesheet'] ?? null)
             && preg_match('~\Aplugins/[A-Za-z0-9_][A-Za-z0-9_-]*/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\.css\z~', $descriptor['stylesheet']) === 1
             && is_array($descriptor['background'] ?? null)
@@ -74,6 +101,9 @@ final class PresetRegistry
 
     private static function isValidBackground(mixed $value): bool
     {
-        return is_string($value) && trim($value) !== '' && strpbrk($value, ';<}') === false;
+        return is_string($value)
+            && trim($value) !== ''
+            && strpbrk($value, ';<}') === false
+            && stripos($value, 'url(') === false;
     }
 }
