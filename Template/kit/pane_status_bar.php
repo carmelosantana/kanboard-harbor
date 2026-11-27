@@ -1,4 +1,10 @@
 <footer data-slot="status-bar">
+    <?php if ($navId !== ''): ?>
+        <button type="button" class="icon-btn nav-toggle" data-nav-toggle aria-label="<?= e('Show navigation') ?>"
+                aria-expanded="false" aria-controls="<?= $this->text->e($navId) ?>">
+            <span aria-hidden="true">☰</span>
+        </button>
+    <?php endif ?>
     <span><?= $this->text->e($text) ?></span>
     <span class="spacer"></span>
     <div class="view-wrap">

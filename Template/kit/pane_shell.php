@@ -23,12 +23,16 @@ $escapeUrl = fn (string $url): string => $this->text->e(str_replace('&', '&amp;'
      data-reset-url="<?= $escapeUrl($resetUrl) ?>"
      data-csrf="<?= $this->text->e($csrf) ?>"
      data-locks="<?= $this->text->e(implode(' ', $locks)) ?>">
-    <header data-slot="app-bar">
-        <button type="button" class="icon-btn nav-toggle" data-nav-toggle aria-label="<?= e('Show navigation') ?>"
-                aria-expanded="false" aria-controls="<?= $this->text->e($id) ?>-nav">
-            <span aria-hidden="true">☰</span>
-        </button>
-    </header>
+    <?php if ($appTitle !== '' || $appActions !== []): ?>
+        <header data-slot="app-bar">
+            <?php if ($appTitle !== ''): ?>
+                <span class="brand"><?= $this->text->e($appTitle) ?></span>
+            <?php endif ?>
+            <?php foreach ($appActions as $action): ?>
+                <a class="btn" href="<?= $escapeUrl($action['url']) ?>"><?= $this->text->e($action['label']) ?></a>
+            <?php endforeach ?>
+        </header>
+    <?php endif ?>
 
     <nav data-slot="pane" data-pane="nav" id="<?= $this->text->e($id) ?>-nav" tabindex="-1" aria-label="<?= e('Sources') ?>">
         <?= $this->kit->paneHeader(t('Sources'), 'nav') ?>

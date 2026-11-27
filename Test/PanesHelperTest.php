@@ -45,6 +45,48 @@ class PanesHelperTest extends Base
         $this->assertTrue($xpath->evaluate("boolean($status//input[@name='layout'][@value='stacked'][@checked])"));
     }
 
+    public function testAppBarIsOmittedWithoutContentAndNavigationStillHasAToggle(): void
+    {
+        $xpath = $this->xpath($this->mail([]));
+
+        $this->assertSame(0.0, $xpath->evaluate('count(//*[@data-slot="app-bar"])'));
+        $this->assertSame(1.0, $xpath->evaluate('count(//button[@data-nav-toggle])'));
+        $this->assertSame(
+            $xpath->evaluate('string(//*[@data-pane="nav"]/@id)'),
+            $xpath->evaluate('string(//button[@data-nav-toggle]/@aria-controls)')
+        );
+    }
+
+    public function testAppBarRendersAnEscapedTitle(): void
+    {
+        $html = $this->mail([], ['appBar' => ['title' => '<Inbox>']]);
+        $xpath = $this->xpath($html);
+
+        $this->assertSame(1.0, $xpath->evaluate('count(//*[@data-slot="app-bar"])'));
+        $this->assertSame('<Inbox>', trim($xpath->evaluate('string(//*[@data-slot="app-bar"])')));
+        $this->assertStringContainsString('&lt;Inbox&gt;', $html);
+    }
+
+    public function testAppBarRendersActionsWithoutATitle(): void
+    {
+        $url = '/mail/compose?draft=1&copy;';
+        $html = $this->mail([], ['appBar' => ['actions' => [['label' => '<Compose>', 'url' => $url]]]]);
+        $xpath = $this->xpath($html);
+        $action = '//*[@data-slot="app-bar"]//a';
+
+        $this->assertSame('<Compose>', $xpath->evaluate("string($action)"));
+        $this->assertSame($url, $xpath->evaluate("string($action/@href)"));
+        $this->assertStringContainsString('&lt;Compose&gt;', $html);
+    }
+
+    public function testAppBarRejectsNonLocalActionUrls(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A pane app bar action requires a label and a local URL.');
+
+        $this->mail([], ['appBar' => ['actions' => [['label' => 'Compose', 'url' => 'https://example.invalid/compose']]]]);
+    }
+
     public function testSavedPreferencesAreCleanedForTheCurrentUserAndView(): void
     {
         $this->container['userMetadataModel']->save(1, [

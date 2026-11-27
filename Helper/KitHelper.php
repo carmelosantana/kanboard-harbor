@@ -158,7 +158,8 @@ class KitHelper extends Base
 
     /**
      * @param array{sources?: array, items?: array, read?: string} $data
-     * @param array{defaults?: array, locks?: list<string>, flex?: string, saveUrl?: string, readUrl?: string} $options
+     * @param array{defaults?: array, locks?: list<string>, flex?: string, saveUrl?: string, readUrl?: string,
+     *     appBar?: array{title?: string, actions?: list<array{label: string, url: string}>}} $options
      */
     public function paneShell(string $view, array $data, array $options = []): string
     {
@@ -176,6 +177,19 @@ class KitHelper extends Base
         $resetUrl = $this->helper->url->to('PanesController', 'reset', $routeParams);
         $csrf = $this->token->getCSRFToken();
 
+        $appTitle = $options['appBar']['title'] ?? '';
+        $appActions = $options['appBar']['actions'] ?? [];
+        if (!is_string($appTitle) || !is_array($appActions)) {
+            throw new InvalidArgumentException('Invalid pane app bar.');
+        }
+        foreach ($appActions as $action) {
+            if (!is_string($action['label'] ?? null) || trim($action['label']) === ''
+                || !is_string($action['url'] ?? null) || $this->actionUrl($action['url']) === null) {
+                throw new InvalidArgumentException('A pane app bar action requires a label and a local URL.');
+            }
+        }
+        $appTitle = trim($appTitle);
+
         $defaults = array_replace(
             Preferences::MAIL,
             $options['defaults'] ?? [],
@@ -191,10 +205,11 @@ class KitHelper extends Base
         $sources = $this->sourceList($data['sources'] ?? []);
         $itemList = $data['items'] ?? [];
         $items = $this->itemList($itemList);
-        $status = $this->statusBar(t('%d items', count($itemList)), $preferences, $locks);
+        $status = $this->statusBar(t('%d items', count($itemList)), $preferences, $locks, $id . '-nav');
 
         return $this->template->render('Harbor:kit/pane_shell', compact(
-            'id', 'view', 'readUrl', 'saveUrl', 'resetUrl', 'csrf', 'preferences', 'locks', 'sources', 'items', 'status'
+            'id', 'view', 'readUrl', 'saveUrl', 'resetUrl', 'csrf', 'preferences', 'locks',
+            'appTitle', 'appActions', 'sources', 'items', 'status'
         ));
     }
 
@@ -247,10 +262,10 @@ class KitHelper extends Base
         return $this->template->render('Harbor:kit/pane_item_list', compact('items'));
     }
 
-    public function statusBar(string $text = '', array $preferences = Preferences::MAIL, array $locks = []): string
+    public function statusBar(string $text = '', array $preferences = Preferences::MAIL, array $locks = [], string $navId = ''): string
     {
         $menuId = uniqid('harbor-view-menu-');
-        return $this->template->render('Harbor:kit/pane_status_bar', compact('text', 'preferences', 'locks', 'menuId'));
+        return $this->template->render('Harbor:kit/pane_status_bar', compact('text', 'preferences', 'locks', 'menuId', 'navId'));
     }
 
     private static function hasPaneId(array $entry): bool
