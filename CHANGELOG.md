@@ -5,6 +5,15 @@ All notable changes to Harbor (formerly ShadcnTheme) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.2.0 (unreleased)
+
+### Added
+
+- Added the `panes` module and `paneShell()` helper for source, list and reader views with resizable panes, keyboard navigation, responsive layouts and per-user, per-view preferences. The style guide shows mail and chat examples.
+- Added a native range slider to kit core with a visible value and optional tick marks.
+- Added the `harbor:presets` hook so plugins can provide presets with light and dark first-paint backgrounds and a stylesheet.
+- Added **Settings → Harbor → Appearance** so administrators can choose the site-wide preset.
+
 ## [2.1.0] - Unreleased
 
 ### Added

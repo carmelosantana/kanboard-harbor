@@ -8,7 +8,7 @@ succeeds **ShadcnTheme**, which it replaces (`"replaces": ["ShadcnTheme"]`).
 | Feature | Detail |
 |---|---|
 | **No flash on load** | The server writes the theme class, `color-scheme`, the background and a small critical style into the page before any stylesheet loads. Only the "auto" theme runs a tiny blocking script. |
-| **Presets** | **Newburgh** (default, dark-first, from the madeinnewburgh.com palette) and **Shadcn** (neutral). Each has a light and a dark mode, and both pass WCAG AA for text. |
+| **Presets** | **Newburgh** (default, dark-first, from the madeinnewburgh.com palette) and **Shadcn** (neutral). Each has a light and a dark mode, and both pass WCAG AA for text. Administrators can choose a built-in or plugin-provided preset in **Settings → Harbor → Appearance**. |
 | **Theme toggle** | Saved as Kanboard's own user theme preference (light, dark or automatic). It works without JavaScript. |
 | **Density toggle** | Open **Theme** in the user menu and choose **Comfortable** (default) or **Compact** under **Density**. Harbor saves the choice per user and applies it before first paint. |
 | **Login** | A floating sign-in card, plus a six-box two-factor step (one field without JavaScript). Core field names, CSRF and hooks are unchanged. |
@@ -41,7 +41,7 @@ the legacy setting unchanged.
 ## For plugin authors
 
 - Use core markup plus the kit's `data-slot` components, and write colours as `var(--token, <fallback>)` so a
-  plugin still looks right without Harbor. `recommends` Harbor, never `requires` it.
+  plugin still looks right without Harbor. Declare Harbor under `recommends` for optional styling.
 - Register CSS and JS only on your own routes, and inject no styles at runtime.
 - Register actions with `$this->hook->on('kit:actions', fn () => [...])`. Every action's route must go through
   `harborActionRegistry->execute()` or call the same `can` check itself.
@@ -52,7 +52,7 @@ The optional `states_from` map supplies the state names Harbor evaluates against
 
 | Kit | Components |
 | --- | --- |
-| Kit core | Design tokens, form controls, tabs, popups (menus, tooltips, and popovers), pills, callouts, toasts with Undo, progress, empty states, toolbars, the app shell, deferred skeletons, avatars with presence, copy buttons, visually hidden text, keyboard hints, the shortcut sheet, and the subtask action menu. |
+| Kit core | Design tokens, form controls (including a native range slider with a visible value and optional ticks), tabs, popups (menus, tooltips, and popovers), pills, callouts, toasts with Undo, progress, empty states, toolbars, the app shell, deferred skeletons, avatars with presence, copy buttons, visually hidden text, keyboard hints, the shortcut sheet, and the subtask action menu. |
 | `board` | Floating task cards, sticky column headers, and WIP limit cues. |
 | `activity` | Activity rows and heatmaps. |
 | `float` | Floating stages and controls, and typed confirmation. |
@@ -61,6 +61,7 @@ The optional `states_from` map supplies the state names Harbor evaluates against
 | `ops` | Status badges, data tables, step lists, service tiles, SSE log viewers, and approval countdowns. |
 | `nav` | Collapsible breadcrumbs and date-range pickers. |
 | `media` | Media grids and strips, media cards, the hero, and the pager (CSS only; write the contract markup yourself). |
+| `panes` | Resizable source, list and reader panes with keyboard navigation, responsive layouts, and view preferences. |
 
 Request surface assets from `initialize()` with a `kit:modules` listener. Return module names for
 the routes that render those components and an empty array elsewhere. Core controllers have a
@@ -82,6 +83,59 @@ The `media` module has no PHP helpers. Write its markup in your own templates, f
 `stage` with `data-kind="hero"` holding `media-hero-art` and `media-hero-body`, and a `pager`.
 
 Design spec: `docs/specs/2026-11-23-harbor-design-system-design.md` in the suite repository.
+
+### Panes
+
+Request `panes` from your `kit:modules` listener on routes that render the shell. With Harbor enabled, call
+`paneShell()` in your template with a stable, plugin-specific view key.
+
+```php
+<?= $this->kit->paneShell('example.inbox', [
+    'sources' => [
+        ['group' => 'Mail', 'items' => [
+            ['id' => 'inbox', 'label' => 'Inbox', 'count' => 1, 'current' => true],
+        ]],
+    ],
+    'items' => [
+        ['id' => 42, 'title' => 'Project update', 'meta' => 'Alex', 'unread' => true],
+    ],
+    'read' => $this->url->to('InboxController', 'read', ['plugin' => 'Example']),
+]) ?>
+```
+
+| Data key | Contract |
+| --- | --- |
+| `sources` | A list of groups, each with `items` and an optional `group` heading (`label` also works). Each source has an `id` (integer or non-empty string) and a string `label`. Optional fields are `icon` (text), `count` (integer), `current` and `unread` (booleans). |
+| `items` | A list of rows, including chat messages mapped to this shape. Each row has an `id` (integer or non-empty string). Optional fields are `title`, `meta`, `snippet` and `date` (strings), `unread` (boolean) and `tags` (list of strings). |
+| `read` | A same-origin plugin route URL. Harbor adds the selected item's `id` as a query parameter. The route returns an HTML reader fragment for that item. Check access in the route and escape any user content in the fragment. |
+
+The helper escapes strings from the arrays, and Harbor inserts the reader route's response as HTML. The shell
+saves layout and sizes per user under `harbor_panes.<view>`. The View menu can reset them. The optional third
+argument accepts `defaults` and a `locks` list of preference keys that should keep their default values.
+Mail uses a stacked layout. Pass
+`['defaults' => \Kanboard\Plugin\Harbor\Panes\Preferences::CHAT]` for columns with the list as the flex pane
+and the reader closed. Both layouts are shown in **Settings → Harbor → Style guide → Panes**.
+
+### Preset providers
+
+Register a `harbor:presets` listener in your plugin's `initialize()`. The listener may return one descriptor
+or a list of descriptors. For a plugin that only provides presets, declare Harbor under `requires` with
+`min_version` set to `2.2.0`.
+
+```php
+$this->hook->on('harbor:presets', static fn (): array => [
+    'id' => 'example',
+    'label' => 'Example',
+    'background' => ['light' => '#f5f5f5', 'dark' => '#171717'],
+    'stylesheet' => 'plugins/Example/Assets/css/preset.css',
+]);
+```
+
+Use a unique lowercase ID of 2–32 characters starting with a letter, followed by lowercase letters, digits
+or hyphens. The label appears in **Appearance**. Provide a CSS background color for each color mode and a
+local `.css` path under `plugins/`. Harbor links the selected stylesheet after `tokens.css` and adds
+`preset-<id>` to the root element so you can scope your styles. Administrators select the site-wide preset
+in **Settings → Harbor → Appearance**. Harbor falls back to Newburgh when the saved ID is unavailable.
 
 ## Development
 
