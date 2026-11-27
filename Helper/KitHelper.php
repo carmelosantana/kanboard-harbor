@@ -7,6 +7,7 @@ use DateTimeImmutable;
 use InvalidArgumentException;
 use Kanboard\Core\Base;
 use Kanboard\Core\Translator;
+use Kanboard\Plugin\Harbor\Panes\Preferences;
 
 class KitHelper extends Base
 {
@@ -145,6 +146,109 @@ class KitHelper extends Base
         }
 
         return $this->template->render('Harbor:kit/composer', compact('placeholder', 'formAction'));
+    }
+
+    /**
+     * @param array{sources?: array, items?: array, read?: string} $data
+     * @param array{defaults?: array, locks?: list<string>, flex?: string, saveUrl?: string, readUrl?: string} $options
+     */
+    public function paneShell(string $view, array $data, array $options = []): string
+    {
+        $key = Preferences::viewKey($view);
+        $readUrl = $options['readUrl'] ?? $data['read'] ?? null;
+        if ($readUrl !== null && (!is_string($readUrl) || $this->actionUrl($readUrl) === null)) {
+            throw new InvalidArgumentException('A pane shell requires a local read URL.');
+        }
+
+        $routeParams = ['plugin' => 'Harbor', 'view' => $view];
+        $saveUrl = $options['saveUrl'] ?? $this->helper->url->to('PanesController', 'save', $routeParams);
+        if (isset($options['saveUrl']) && (!is_string($saveUrl) || $this->actionUrl($saveUrl) === null)) {
+            throw new InvalidArgumentException('A pane shell requires a local save URL.');
+        }
+        $resetUrl = $this->helper->url->to('PanesController', 'reset', $routeParams);
+        $csrf = $this->token->getCSRFToken();
+
+        $defaults = array_replace(
+            Preferences::MAIL,
+            $options['defaults'] ?? [],
+            array_intersect_key($options, ['flex' => true])
+        );
+        $locks = $options['locks'] ?? [];
+        $userId = (int) $this->userSession->getId();
+        $saved = $userId > 0 ? json_decode($this->userMetadataModel->get($userId, $key), true) : null;
+        $preferences = Preferences::clean(is_array($saved) ? $saved : [], $defaults, $locks) + Preferences::MAIL;
+
+        // Validate the data before entering the shell template's output buffer.
+        $id = uniqid('harbor-panes-');
+        $sources = $this->sourceList($data['sources'] ?? []);
+        $itemList = $data['items'] ?? [];
+        $items = $this->itemList($itemList);
+        $status = $this->statusBar(t('%d items', count($itemList)), $preferences, $locks);
+
+        return $this->template->render('Harbor:kit/pane_shell', compact(
+            'id', 'view', 'readUrl', 'saveUrl', 'resetUrl', 'csrf', 'preferences', 'locks', 'sources', 'items', 'status'
+        ));
+    }
+
+    public function paneHeader(string $title, string $pane = ''): string
+    {
+        return $this->template->render('Harbor:kit/pane_header', compact('title', 'pane'));
+    }
+
+    /**
+     * @param list<array{group?: string, label?: string, items: list<array{id: int|string, label: string, icon?: string, count?: int, current?: bool, unread?: bool}>}> $groups
+     */
+    public function sourceList(array $groups): string
+    {
+        foreach ($groups as $group) {
+            if (!is_array($group) || !is_array($group['items'] ?? null) || !is_string($group['group'] ?? $group['label'] ?? '')) {
+                throw new InvalidArgumentException('Invalid pane source group.');
+            }
+            foreach ($group['items'] as $source) {
+                if (!is_array($source) || !self::hasPaneId($source) || !is_string($source['label'] ?? null)
+                    || !is_string($source['icon'] ?? '') || !is_int($source['count'] ?? 0)) {
+                    throw new InvalidArgumentException('Invalid pane source.');
+                }
+            }
+        }
+
+        return $this->template->render('Harbor:kit/pane_source_list', compact('groups'));
+    }
+
+    /**
+     * @param array<array{id: int|string, title?: string, meta?: string, snippet?: string, date?: string, unread?: bool, tags?: list<string>}> $items
+     */
+    public function itemList(array $items): string
+    {
+        foreach ($items as $item) {
+            if (!is_array($item) || !self::hasPaneId($item)) {
+                throw new InvalidArgumentException('Pane items need an id.');
+            }
+            foreach (['title', 'meta', 'snippet', 'date'] as $field) {
+                if (!is_string($item[$field] ?? '')) {
+                    throw new InvalidArgumentException('Pane item text must be a string.');
+                }
+            }
+            $tags = $item['tags'] ?? [];
+            if (!is_array($tags) || $tags !== array_filter($tags, 'is_string')) {
+                throw new InvalidArgumentException('Pane item tags must be strings.');
+            }
+        }
+        $items = array_values($items);
+
+        return $this->template->render('Harbor:kit/pane_item_list', compact('items'));
+    }
+
+    public function statusBar(string $text = '', array $preferences = Preferences::MAIL, array $locks = []): string
+    {
+        $menuId = uniqid('harbor-view-menu-');
+        return $this->template->render('Harbor:kit/pane_status_bar', compact('text', 'preferences', 'locks', 'menuId'));
+    }
+
+    private static function hasPaneId(array $entry): bool
+    {
+        $id = $entry['id'] ?? null;
+        return is_int($id) || (is_string($id) && trim($id) !== '');
     }
 
     /** The body is trusted template HTML. Open the dialog with Kit.typedConfirm(dialog, trigger). */
