@@ -24,6 +24,20 @@ class PanesCssTest extends TestCase
         $this->assertRule('[data-flex="list"]', '--list-track:\s*minmax\(0,\s*1fr\)\s*;', $this->css);
     }
 
+    public function testStackedLayoutClampsStoredListHeight(): void
+    {
+        $this->assertRule(
+            '[data-layout="stacked"]',
+            'grid-template-rows:\s*auto\s+clamp\(120px,\s*var\(--list-h,\s*45%\),\s*80%\)',
+            $this->css
+        );
+    }
+
+    public function testViewMenuHonorsHiddenAttribute(): void
+    {
+        $this->assertRule('[data-slot="view-menu"][hidden]', 'display:\s*none\s*;', $this->css);
+    }
+
     public function testMirroredLayoutsPutNavigationLast(): void
     {
         foreach (['list s2 reader s1 nav', 'list s1 nav', 'main s1 nav'] as $row) {

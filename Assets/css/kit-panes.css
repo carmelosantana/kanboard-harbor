@@ -41,7 +41,7 @@
 /* Layout: list over reader (preview below the list). */
 [data-slot="pane-shell"]:where([data-layout="stacked"]) {
   grid-template-columns: var(--nav-track, 240px) var(--nav-split, 1px) minmax(0, 1fr);
-  grid-template-rows: auto var(--list-h, 45%) 1px minmax(0, 1fr) auto;
+  grid-template-rows: auto clamp(120px, var(--list-h, 45%), 80%) 1px minmax(0, 1fr) auto;
   grid-template-areas:
     "top top top"
     "nav s1 list"
@@ -76,17 +76,17 @@
 }
 [data-slot="pane-shell"][data-flex="list"] { --list-track: minmax(0, 1fr); --reader-track: var(--reader-w, 380px); }
 
-/* The closed reader and its splitter take no space. */
-[data-slot="pane-shell"]:where([data-reader="closed"]:not([data-layout="stacked"], [data-layout="list-first"])) {
-  grid-template-columns: var(--nav-track, 240px) var(--nav-split, 1px) minmax(0, 1fr) 0 0;
+/* Keep the splitter available to reopen a closed reader. */
+[data-slot="pane-shell"]:where([data-reader="closed"]:not([data-reading], [data-layout="stacked"], [data-layout="list-first"])) {
+  grid-template-columns: var(--nav-track, 240px) var(--nav-split, 1px) minmax(0, 1fr) 1px 0;
 }
-[data-slot="pane-shell"]:where([data-mirror][data-reader="closed"]:not([data-layout="stacked"], [data-layout="list-first"])) {
-  grid-template-columns: minmax(0, 1fr) 0 0 var(--nav-split, 1px) var(--nav-track, 240px);
+[data-slot="pane-shell"]:where([data-mirror][data-reader="closed"]:not([data-reading], [data-layout="stacked"], [data-layout="list-first"])) {
+  grid-template-columns: minmax(0, 1fr) 1px 0 var(--nav-split, 1px) var(--nav-track, 240px);
 }
-[data-slot="pane-shell"]:where([data-reader="closed"][data-layout="stacked"]) {
-  grid-template-rows: auto minmax(0, 1fr) 0 0 auto;
+[data-slot="pane-shell"]:where([data-reader="closed"][data-layout="stacked"]:not([data-reading])) {
+  grid-template-rows: auto minmax(0, 1fr) 1px 0 auto;
 }
-[data-slot="pane-shell"]:where([data-reader="closed"]:not([data-layout="list-first"])) > :is([data-pane="reader"], [data-splitter="list"]) {
+[data-slot="pane-shell"]:where([data-reader="closed"]:not([data-reading], [data-layout="list-first"])) > [data-pane="reader"] {
   display: none;
 }
 
@@ -290,6 +290,7 @@ html[data-density="compact"] :where([data-slot="pane-shell"]) [data-slot="pane-h
   border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
   padding: 12px; display: grid; gap: 12px; font-size: 13px;
 }
+:where([data-slot="pane-shell"]) [data-slot="view-menu"][hidden] { display: none; }
 :where([data-slot="pane-shell"]) [data-slot="view-menu"] fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
 :where([data-slot="pane-shell"]) [data-slot="view-menu"] legend { font-weight: 600; color: var(--foreground); margin-bottom: 4px; }
 :where([data-slot="pane-shell"]) [data-slot="segmented"] { display: flex; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
