@@ -51,6 +51,8 @@ class StyleGuideTest extends Base
                 'approval-card', 'typed-confirm', 'service-tile', 'breadcrumbs',
                 'date-range', 'skeleton', 'avatar', 'copy-button', 'kbd',
                 'shortcut-sheet', 'visually-hidden',
+                'pane-shell', 'pane', 'pane-header', 'pane-splitter', 'source-list',
+                'source-item', 'item-list', 'item-row', 'list-columns', 'status-bar', 'view-menu',
             ] as $slot) {
                 $this->assertGreaterThan(0, $xpath->query("//section//*[@data-slot='$slot']")->length, $slot);
             }
@@ -120,6 +122,43 @@ class StyleGuideTest extends Base
         $this->assertDoesNotMatchRegularExpression('/\btabindex\s*=/i', $source);
     }
 
+    public function testStyleGuideRendersSeparateMailAndChatShells(): void
+    {
+        $xpath = $this->renderStyleGuide();
+        $sections = $xpath->query("//section[@id='style-guide-panes']");
+        $this->assertSame(1, $sections->length);
+        $section = $sections->item(0);
+        $shells = ".//*[@data-slot='pane-shell']";
+        $this->assertSame(2, $xpath->query($shells, $section)->length);
+        $mail = $xpath->query($shells . "[@data-layout='stacked'][@data-reader='open']", $section);
+        $chat = $xpath->query($shells . "[@data-layout='columns'][@data-flex='list'][@data-reader='closed']", $section);
+        $this->assertSame(1, $mail->length, 'Mail defaults');
+        $this->assertSame(1, $chat->length, 'Chat defaults');
+        $this->assertSame(0, $xpath->query('//@data-mirror')->length);
+
+        foreach ([$mail->item(0), $chat->item(0)] as $shell) {
+            parse_str((string) parse_url($shell->getAttribute('data-read-url'), PHP_URL_QUERY), $route);
+            $this->assertSame('pane-read', $route['sample'] ?? null);
+        }
+        $this->assertSame(1, $xpath->query(".//*[@data-slot='item-row'][@data-item-id='2']", $mail->item(0))->length);
+    }
+
+    public function testStyleGuidePaneSampleReturnsAReaderFragment(): void
+    {
+        $this->routeStyleGuide(['sample' => 'pane-read', 'id' => '2']);
+        $response = $this->createMock(Response::class);
+        $this->container['response'] = $response;
+        $response->expects($this->once())->method('html')->with($this->callback(function (string $html): bool {
+            $this->assertStringContainsString('data-slot="reader-header"', $html);
+            $this->assertStringContainsString('Nightly backup finished', $html);
+            $this->assertStringNotContainsString('data-slot="pane-shell"', $html);
+
+            return true;
+        }));
+
+        (new Runner($this->container))->execute();
+    }
+
     private function renderStyleGuide(): DOMXPath
     {
         $this->routeStyleGuide();
@@ -139,7 +178,7 @@ class StyleGuideTest extends Base
         return new DOMXPath($document);
     }
 
-    private function routeStyleGuide(): void
+    private function routeStyleGuide(array $params = []): void
     {
         (new Plugin($this->container))->initialize();
         $this->container['userSession']->initialize($this->container['userModel']->getById(1));
@@ -148,7 +187,7 @@ class StyleGuideTest extends Base
             'controller' => 'HarborStyleGuideController',
             'action' => 'show',
             'plugin' => 'Harbor',
-        ]);
+        ] + $params);
         $this->container['router']->dispatch();
     }
 }
