@@ -11,7 +11,7 @@ use Symfony\Contracts\EventDispatcher\Event;
 
 class StyleGuideTest extends Base
 {
-    private const MODULES = ['board', 'activity', 'float', 'chat', 'charts', 'ops', 'nav', 'media'];
+    private const MODULES = ['board', 'activity', 'float', 'chat', 'charts', 'ops', 'nav', 'media', 'panes'];
 
     public function testStyleGuideRequestsEveryModuleThroughTheHook(): void
     {
@@ -25,7 +25,7 @@ class StyleGuideTest extends Base
 
         $this->container['dispatcher']->dispatch(new Event(), 'app.bootstrap');
         $hook = $this->container['hook'];
-        foreach (['css' => self::MODULES, 'js' => ['float', 'chat', 'charts', 'ops', 'nav']] as $type => $expected) {
+        foreach (['css' => self::MODULES, 'js' => ['float', 'chat', 'charts', 'ops', 'nav', 'panes']] as $type => $expected) {
             $paths = array_column($hook->getListeners('template:layout:' . $type), 'template');
             foreach ($expected as $module) {
                 $path = "plugins/Harbor/Assets/$type/kit-$module.$type";

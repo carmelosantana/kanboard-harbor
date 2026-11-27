@@ -7,7 +7,7 @@ use Psr\Log\LoggerInterface;
 
 final class ModuleLoader
 {
-    private const MODULES = ['board', 'activity', 'float', 'chat', 'charts', 'ops', 'nav', 'media'];
+    private const MODULES = ['board', 'activity', 'float', 'chat', 'charts', 'ops', 'nav', 'media', 'panes'];
 
     public function __construct(
         private readonly Hook $hook,

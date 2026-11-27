@@ -46,7 +46,7 @@ class Plugin extends Base
         );
         $this->hook->on('kit:modules', static fn (string $controller, ?string $plugin): array =>
             $controller === 'HarborStyleGuideController' && $plugin === 'Harbor'
-                ? ['board', 'activity', 'float', 'chat', 'charts', 'ops', 'nav', 'media']
+                ? ['board', 'activity', 'float', 'chat', 'charts', 'ops', 'nav', 'media', 'panes']
                 : []
         );
 

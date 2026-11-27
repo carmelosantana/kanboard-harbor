@@ -47,6 +47,18 @@ class ModuleLoaderTest extends Base
         ];
     }
 
+    public function testRegistersPanesAssetsForTheRequestedTaskRoute(): void
+    {
+        $hook = new Hook();
+        $hook->on('kit:modules', static fn (string $controller): array =>
+            $controller === 'TaskViewController' ? ['panes'] : []
+        );
+
+        (new ModuleLoader($hook, $this->container['logger']))->register('TaskViewController', null);
+
+        $this->assertAssets($hook, ['panes'], ['panes']);
+    }
+
     public function testRegistersEachAssetOnceAcrossListeners(): void
     {
         $hook = new Hook();
