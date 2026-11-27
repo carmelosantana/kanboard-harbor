@@ -8,11 +8,9 @@ final class ThemeResolver
 {
     public const DENSITY_KEY = 'harbor_density';
 
-    // Literal first-paint backgrounds from the critical region of Assets/css/tokens.css.
-    private const BACKGROUNDS = [
-        'newburgh' => ['dark' => 'hsl(210 50% 6%)', 'light' => 'hsl(30 25% 97%)'],
-        'shadcn' => ['dark' => 'oklch(.145 0 0)', 'light' => 'oklch(1 0 0)'],
-    ];
+    public function __construct(private readonly PresetRegistry $presets = new PresetRegistry())
+    {
+    }
 
     public static function isCompact(UserMetadataModel $metadata, int $userId): bool
     {
@@ -22,13 +20,14 @@ final class ThemeResolver
     public function resolve(?string $userTheme, bool $loggedIn, string $guestTheme, string $preset): array
     {
         $mode = $loggedIn ? $userTheme : $guestTheme;
-        $preset = isset(self::BACKGROUNDS[$preset]) ? $preset : 'newburgh';
+        $active = $this->presets->resolve($preset);
+        $id = $active['id'];
         $paint = $mode === 'light' ? 'light' : 'dark';
         $autoScript = $mode === 'auto';
-        $background = self::BACKGROUNDS[$preset][$paint];
+        $background = $active['background'][$paint];
 
         return [
-            'classes' => "theme-$paint preset-$preset",
+            'classes' => "theme-$paint preset-$id",
             'colorScheme' => $autoScript ? 'light dark' : $paint,
             'background' => $autoScript ? "var(--background, $background)" : $background,
             'autoScript' => $autoScript,

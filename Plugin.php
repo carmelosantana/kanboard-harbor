@@ -9,6 +9,7 @@ use Kanboard\Plugin\Harbor\Action\ActionRegistry;
 use Kanboard\Plugin\Harbor\Assets\ModuleLoader;
 use Kanboard\Plugin\Harbor\Controller\SubtaskStatusController;
 use Kanboard\Plugin\Harbor\Helper\KitHelper;
+use Kanboard\Plugin\Harbor\Theme\PresetRegistry;
 use Kanboard\Plugin\Harbor\Theme\TemplateChain;
 use WeakMap;
 
@@ -26,6 +27,8 @@ use WeakMap;
  */
 class Plugin extends Base
 {
+    public const TOKENS_STYLESHEET = 'plugins/Harbor/Assets/css/tokens.css';
+
     private const LEGACY_THEME_KEY = 'shadcn_theme_mode';
 
     /** @var WeakMap<\PicoDb\Database, bool>|null */
@@ -39,6 +42,8 @@ class Plugin extends Base
     public function initialize()
     {
         $this->container['harborActionRegistry'] = static fn ($container) => new ActionRegistry($container);
+        $this->container['harborPresetRegistry'] = static fn ($container) =>
+            PresetRegistry::fromHook($container['hook'], $container['logger']);
         $this->helper->register('kit', KitHelper::class);
         $this->hook->on('kit:actions', $this->subtaskActions(...));
         $this->hook->on('kit:modules', static fn (string $controller, ?string $plugin): array =>
@@ -173,7 +178,7 @@ class Plugin extends Base
     {
         // Load palette tokens before component styles.
         $this->hook->on('template:layout:css', [
-            'template' => 'plugins/Harbor/Assets/css/tokens.css'
+            'template' => self::TOKENS_STYLESHEET
         ]);
         
         $this->hook->on('template:layout:css', [

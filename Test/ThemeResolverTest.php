@@ -1,10 +1,29 @@
 <?php
 
+use Kanboard\Core\Plugin\Hook;
+use Kanboard\Plugin\Harbor\Theme\PresetRegistry;
 use Kanboard\Plugin\Harbor\Theme\ThemeResolver;
 use PHPUnit\Framework\TestCase;
 
 class ThemeResolverTest extends TestCase
 {
+    public function testRegisteredPresetUsesItsOwnBackgrounds(): void
+    {
+        $hook = new Hook();
+        $hook->on('harbor:presets', static fn () => [
+            'id' => 'retro',
+            'label' => 'Retro',
+            'background' => ['light' => '#f3efe2', 'dark' => '#16150f'],
+            'stylesheet' => 'plugins/Retro/Assets/css/retro.css',
+        ]);
+        $resolver = new ThemeResolver(PresetRegistry::fromHook($hook));
+
+        $light = $resolver->resolve('light', true, 'dark', 'retro');
+        $this->assertSame('theme-light preset-retro', $light['classes']);
+        $this->assertSame('#f3efe2', $light['background']);
+        $this->assertSame('var(--background, #16150f)', $resolver->resolve(null, false, 'auto', 'retro')['background']);
+    }
+
     /** @dataProvider themeCases */
     public function testResolvesTheme(
         ?string $userTheme,
@@ -52,5 +71,6 @@ class ThemeResolverTest extends TestCase
         yield 'missing member theme' => [null, true, 'light', 'newburgh', 'theme-dark preset-newburgh', 'dark', $newburghDark, false];
         yield 'unknown guest theme' => ['light', false, 'unknown', 'shadcn', 'theme-dark preset-shadcn', 'dark', $shadcnDark, false];
         yield 'unknown preset' => ['light', true, 'dark', 'unknown', 'theme-light preset-newburgh', 'light', $newburghLight, false];
+        yield 'unregistered Retro' => ['light', true, 'dark', 'retro', 'theme-light preset-newburgh', 'light', $newburghLight, false];
     }
 }

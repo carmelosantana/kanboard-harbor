@@ -120,6 +120,51 @@ class TemplateChainTest extends Base
         ];
     }
 
+    /** @dataProvider presetLayouts */
+    public function testLayoutLoadsOnlyTheActivePresetsStylesheet(
+        string $configured,
+        string $retroBackground,
+        string $expectedPreset,
+        string $expectedBackground
+    ): void {
+        $this->container['configModel']->save(['harbor_preset' => $configured]);
+        $this->registerHarbor();
+        // Use an existing asset so Core can timestamp the stylesheet link.
+        $this->container['hook']->on('harbor:presets', static fn () => [
+            'id' => 'retro',
+            'label' => 'Retro',
+            'background' => ['light' => '#f3efe2', 'dark' => $retroBackground],
+            'stylesheet' => 'plugins/Harbor/Assets/css/login.css',
+        ]);
+
+        $html = $this->renderLayout();
+
+        $this->assertStringContainsString(
+            '<html class="theme-dark preset-' . $expectedPreset . '" style="color-scheme:dark;background:' . $expectedBackground . '"',
+            $html
+        );
+        $this->assertStringNotContainsString('red;}', $html);
+        if ($expectedPreset === 'retro') {
+            $this->assertMatchesRegularExpression(
+                '~<link [^>]*?/tokens\.css\?\d+[^>]*>\s*<link [^>]*?/login\.css\?\d+[^>]*>\s*<link [^>]*?/kit\.css\?\d+[^>]*>~',
+                $html
+            );
+            $this->assertSame(1, substr_count($html, '/login.css?'));
+        } else {
+            $this->assertStringNotContainsString('/login.css?', $html);
+        }
+    }
+
+    public static function presetLayouts(): array
+    {
+        return [
+            'active Retro' => ['retro', '#16150f', 'retro', '#16150f'],
+            'active built-in' => ['shadcn', '#16150f', 'shadcn', 'oklch(.145 0 0)'],
+            'unknown id' => ['missing', '#16150f', 'newburgh', 'hsl(210 50% 6%)'],
+            'rejected Retro background' => ['retro', 'red;}</style><script>', 'newburgh', 'hsl(210 50% 6%)'],
+        ];
+    }
+
     /** @dataProvider densityPreferences */
     public function testDensityIsRenderedOnTheRootElementBeforeStylesheets(
         bool $loggedIn,
