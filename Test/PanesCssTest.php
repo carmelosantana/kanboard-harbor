@@ -47,14 +47,29 @@ class PanesCssTest extends TestCase
 
     public function testTabletForcesIconRail(): void
     {
-        $rail = $this->mediaRules('max-width: 900px');
-        $this->assertRule('[data-slot="pane-shell"]', '--nav-track:\s*var\(--rail-w,\s*48px\)\s*;', $rail);
-        $this->assertRule('[data-slot="source-list"]', 'clip-path:\s*inset\(50%\)', $rail);
+        $this->assertIconRail($this->mediaRules('max-width: 900px'));
     }
 
     public function testPhoneShowsOnePaneAtATime(): void
     {
-        $phone = $this->mediaRules('max-width: 640px');
+        $this->assertSinglePane($this->mediaRules('max-width: 640px'));
+    }
+
+    public function testEmbeddedShellUsesHostWidth(): void
+    {
+        $this->assertRule('[data-slot="pane-host"]', 'container:\s*pane-shell\s*/\s*inline-size\s*;', $this->css);
+        $this->assertIconRail($this->conditionalRules('container pane-shell', 'max-width: 900px'));
+        $this->assertSinglePane($this->conditionalRules('container pane-shell', 'max-width: 640px'));
+    }
+
+    private function assertIconRail(string $rail): void
+    {
+        $this->assertRule('[data-slot="pane-shell"]', '--nav-track:\s*var\(--rail-w,\s*48px\)\s*;', $rail);
+        $this->assertRule('[data-slot="source-list"]', 'clip-path:\s*inset\(50%\)', $rail);
+    }
+
+    private function assertSinglePane(string $phone): void
+    {
         $this->assertRule('[data-slot="pane-shell"]', 'grid-template-columns:\s*minmax\(0,\s*1fr\)\s*;', $phone);
         $this->assertRule(':not([data-nav-open]) > [data-pane="nav"]', 'display:\s*none\s*;', $phone);
         $this->assertRule('[data-nav-open] > [data-pane]:not([data-pane="nav"])', 'display:\s*none\s*;', $phone);
@@ -67,6 +82,11 @@ class PanesCssTest extends TestCase
         $forced = $this->mediaRules('forced-colors: active');
         $this->assertRule('[aria-selected="true"]', 'background:\s*Highlight\s*;', $forced);
         $this->assertRule('[data-slot="pane-splitter"]', 'background:\s*CanvasText\s*;', $forced);
+        $this->assertRule(
+            '[data-slot="pane"][data-focused]',
+            'outline:\s*2px\s+solid\s+CanvasText\s*;[^{}]*outline-offset:\s*-2px\s*;',
+            $forced
+        );
     }
 
     public function testReducedMotionDisablesTransitionsAndAnimations(): void
@@ -85,12 +105,17 @@ class PanesCssTest extends TestCase
 
     private function mediaRules(string $condition): string
     {
+        return $this->conditionalRules('media', $condition);
+    }
+
+    private function conditionalRules(string $query, string $condition): string
+    {
         preg_match(
-            '~@media\s*\(' . preg_quote($condition, '~') . '\)\s*\{((?:[^{}]|\{[^{}]*\})*)\}~',
+            '~@' . preg_quote($query, '~') . '\s*\(' . preg_quote($condition, '~') . '\)\s*\{((?:[^{}]|\{[^{}]*\})*)\}~',
             $this->css,
             $match
         );
-        $this->assertNotEmpty($match[1] ?? '', 'Expected media rules for ' . $condition);
+        $this->assertNotEmpty($match[1] ?? '', 'Expected @' . $query . ' rules for ' . $condition);
 
         return $match[1];
     }

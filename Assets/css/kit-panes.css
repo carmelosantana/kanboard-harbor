@@ -325,12 +325,40 @@ html[data-density="compact"] :where([data-slot="pane-shell"]) [data-slot="pane-h
   [data-slot="pane-shell"] .nav-toggle { display: inline-grid; }
 }
 
+/* Embedded shells can opt into the same breakpoints using a pane host. */
+[data-slot="pane-host"] { container: pane-shell / inline-size; }
+@container pane-shell (max-width: 900px) {
+  [data-slot="pane-shell"]:not([data-nav="hidden"]) { --nav-track: var(--rail-w, 48px); }
+  [data-slot="pane-shell"] [data-slot="source-list"] :is(.label, .count, h3, .group-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  [data-slot="pane-shell"] [data-slot="source-item"] { justify-content: center; padding-inline: 0; }
+  [data-slot="pane-shell"] [data-pane="nav"] [data-slot="pane-header"] .title { display: none; }
+}
+@container pane-shell (max-width: 640px) {
+  [data-slot="pane-shell"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "top" "main" "status";
+  }
+  [data-slot="pane-shell"] > [data-slot="pane"] { grid-area: main; display: flex; }
+  [data-slot="pane-shell"] > [data-slot="pane-splitter"] { display: none; }
+  [data-slot="pane-shell"]:not([data-nav-open]) > [data-pane="nav"] { display: none; }
+  [data-slot="pane-shell"][data-nav-open] > [data-pane]:not([data-pane="nav"]) { display: none; }
+  [data-slot="pane-shell"]:not([data-reading]) > [data-pane="reader"],
+  [data-slot="pane-shell"][data-reading] > [data-pane="list"] { display: none; }
+  [data-slot="pane-shell"] [data-pane="reader"] .back-btn { display: inline-grid; }
+  [data-slot="pane-shell"] .nav-toggle { display: inline-grid; }
+}
+
 /* ── Forced colours: meaning lives in borders and system colours ──────── */
 @media (forced-colors: active) {
   :where([data-slot="pane-shell"]) [data-slot="item-row"][aria-selected="true"],
   :where([data-slot="pane-shell"]) [data-slot="source-item"][aria-current="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
   :where([data-slot="pane-shell"]) [data-slot="item-row"][data-state~="unread"] .dot { background: CanvasText; forced-color-adjust: none; }
   :where([data-slot="pane-shell"]) [data-slot="pane-splitter"] { background: CanvasText; }
+  :where([data-slot="pane-shell"]) [data-slot="pane"][data-focused] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
   :where([data-slot="pane-shell"]) [data-slot="segmented"] label:has(input:checked) { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 @media (prefers-reduced-motion: reduce) {
