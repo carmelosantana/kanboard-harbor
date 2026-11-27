@@ -13,7 +13,7 @@ class PanesControllerTest extends Base
 {
     private const MAIL_KEY = 'harbor_panes.mail.inbox';
 
-    public function testSaveClampsPreferencesForTheActingUser(): void
+    public function testSaveWithValidHeaderTokenClampsPreferencesForTheActingUser(): void
     {
         [$controller, $response] = $this->prepareRequest('{"layout":"columns","--nav-w":"9999px"}');
         $otherUser = $this->container['userModel']->create(['username' => 'panes-other']);
@@ -35,6 +35,38 @@ class PanesControllerTest extends Base
         $controller->save();
 
         $this->assertSame('{"layout":"columns"}', $this->container['userMetadataModel']->get(1, 'harbor_panes.chat.channel'));
+    }
+
+    public function testInvalidChatReaderPreferenceIsDropped(): void
+    {
+        [$controller, $response] = $this->prepareRequest('{"reader":"bogus"}', view: 'chat.channel');
+        $response->expects($this->once())->method('json')->with(['saved' => true]);
+
+        $controller->save();
+
+        $this->assertSame('{}', $this->container['userMetadataModel']->get(1, 'harbor_panes.chat.channel'));
+    }
+
+    public function testSaveDropsInvalidLayoutAndKeepsValidWidth(): void
+    {
+        [$controller, $response] = $this->prepareRequest('{"layout":"x","--nav-w":"300px"}');
+        $response->expects($this->once())->method('json')->with(['saved' => true]);
+
+        $controller->save();
+
+        $this->assertSame('{"--nav-w":"300px"}', $this->container['userMetadataModel']->get(1, self::MAIL_KEY));
+    }
+
+    public function testPartialSaveUpdatesLayoutAndKeepsStoredWidth(): void
+    {
+        [$controller, $response] = $this->prepareRequest('{"layout":"columns"}');
+        $metadata = $this->container['userMetadataModel'];
+        $metadata->save(1, [self::MAIL_KEY => '{"layout":"stacked","--nav-w":"300px"}']);
+        $response->expects($this->once())->method('json')->with(['saved' => true]);
+
+        $controller->save();
+
+        $this->assertSame('{"layout":"columns","--nav-w":"300px"}', $metadata->get(1, self::MAIL_KEY));
     }
 
     public function testEmptyPreferencesAreStoredAsAnObject(): void
@@ -83,6 +115,18 @@ class PanesControllerTest extends Base
         $controller->save();
     }
 
+    public function testWrongHeaderTokenIsForbiddenWithoutWriting(): void
+    {
+        [$controller] = $this->prepareRequest(csrf: false, headerToken: 'wrong-token');
+        $this->expectException(AccessForbiddenException::class);
+
+        try {
+            $controller->save();
+        } finally {
+            $this->assertSame([], $this->container['userMetadataModel']->getAll(1));
+        }
+    }
+
     /** @dataProvider invalidViews */
     public function testInvalidViewReturnsBadRequestWithoutWriting(string|array $view): void
     {
@@ -119,6 +163,16 @@ class PanesControllerTest extends Base
         $this->assertSame('{"layout":"stacked"}', $metadata->get($otherUser, self::MAIL_KEY));
     }
 
+    public function testResetSucceedsWhenTheViewHasNoSavedPreferences(): void
+    {
+        [$controller, $response] = $this->prepareRequest(body: '');
+        $response->expects($this->once())->method('json')->with(['saved' => true]);
+
+        $controller->reset();
+
+        $this->assertSame([], $this->container['userMetadataModel']->getAll(1));
+    }
+
     /** @dataProvider actions */
     public function testCleanRoutesResolveToThePanesController(string $action): void
     {
@@ -146,7 +200,8 @@ class PanesControllerTest extends Base
         bool $csrf = true,
         bool $formToken = false,
         string $method = 'POST',
-        bool $loggedIn = true
+        bool $loggedIn = true,
+        ?string $headerToken = null
     ): array {
         if ($loggedIn) {
             $this->container['userSession']->initialize($this->container['userModel']->getById(1));
@@ -160,6 +215,9 @@ class PanesControllerTest extends Base
             } else {
                 $server['HTTP_X_CSRF_TOKEN'] = $token;
             }
+        }
+        if ($headerToken !== null) {
+            $server['HTTP_X_CSRF_TOKEN'] = $headerToken;
         }
 
         $request = $this->getMockBuilder(Request::class)

@@ -24,9 +24,10 @@ class PanesController extends BaseController
             return;
         }
 
-        $posted = (array) $body;
-        $clean = array_intersect_key(Preferences::clean($posted, Preferences::MAIL, []), $posted);
-        $value = json_encode((object) $clean);
+        $clean = Preferences::clean((array) $body, [], []);
+        $stored = json_decode($this->userMetadataModel->get($userId, $key));
+        $existing = $stored instanceof stdClass ? (array) $stored : [];
+        $value = json_encode((object) array_replace($existing, $clean));
         if (!$this->userMetadataModel->save($userId, [$key => $value])) {
             $this->response->json(['error' => 'Failed to save pane preferences'], 500);
             return;
@@ -43,7 +44,7 @@ class PanesController extends BaseController
         }
         [$userId, $key] = $target;
 
-        if (!$this->userMetadataModel->remove($userId, $key)) {
+        if (!$this->userMetadataModel->remove($userId, $key) && $this->userMetadataModel->exists($userId, $key)) {
             $this->response->json(['error' => 'Failed to reset pane preferences'], 500);
             return;
         }
