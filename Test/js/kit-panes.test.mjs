@@ -71,10 +71,11 @@ function loadShell(options = {}) {
     list: element({ 'data-slot': 'pane-splitter', 'data-splitter': 'list' }, shell),
   };
   const itemList = element({ 'data-slot': 'item-list' }, panes.list);
+  const selectedIndex = options.selectedIndex ?? 0;
   const rows = ['one', 'two & three', 'four'].map((id, index) =>
     element({
       'data-slot': 'item-row', 'data-item-id': id,
-      'aria-selected': String(index === 0), tabindex: index === 0 ? '0' : '-1',
+      'aria-selected': String(index === selectedIndex), tabindex: index === selectedIndex ? '0' : '-1',
     }, itemList));
   const content = element({ 'data-reader-content': '' }, panes.reader);
   const readerBack = element({ 'data-back': '', tabindex: '0' }, panes.reader);
@@ -178,10 +179,11 @@ test('View changes update the shell and debounce a JSON POST with CSRF', () => {
   tick(100);
   dispatch(rowsSetting, 'change');
   tick(399);
-  assert.equal(requests.length, 0);
+  assert.equal(requests.filter(request => request.init.method === 'POST').length, 0);
   tick(1);
-  assert.equal(requests.length, 1);
-  const [{ url, init }] = requests;
+  const saves = requests.filter(request => request.init.method === 'POST');
+  assert.equal(saves.length, 1);
+  const [{ url, init }] = saves;
   assert.equal(url, '/save?view=mail.inbox');
   assert.equal(init.method, 'POST');
   assert.equal(init.headers['X-CSRF-Token'], 'token');
@@ -189,8 +191,27 @@ test('View changes update the shell and debounce a JSON POST with CSRF', () => {
   assert.deepEqual(JSON.parse(init.body), { layout: 'columns', rows: 'one-line' });
 });
 
+test('initializing an open reader loads the selected item once without moving focus', async () => {
+  const { shell, content, requests, document } = loadShell({ selectedIndex: 1 });
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(requests.length, 1);
+  assert.equal(new URL(requests[0].url).search, '?id=two+%26+three');
+  assert.equal(content.innerHTML, '<p>Reader fragment</p>');
+  assert.equal(document.activeElement, undefined);
+  assert.equal(shell.hasAttribute('data-reading'), false);
+});
+
+test('initializing a closed reader leaves the selected item unloaded', () => {
+  const { content, requests } = loadShell({ attributes: { 'data-reader': 'closed' } });
+  assert.equal(requests.length, 0);
+  assert.equal(content.innerHTML, 'Select an item to read');
+});
+
 test('clicking an item reads its fragment and Escape returns to the list', async () => {
-  const { shell, rows, content, requests, key, dispatch, document } = loadShell();
+  const { shell, rows, content, requests, key, dispatch, document } = loadShell({
+    attributes: { 'data-reader': 'closed' },
+  });
   dispatch(rows[1], 'click');
   await Promise.resolve();
   await Promise.resolve();
@@ -205,7 +226,7 @@ test('clicking an item reads its fragment and Escape returns to the list', async
 test('an older read response cannot overwrite the latest selection', async () => {
   const pending = [];
   const { rows, content, key, dispatch } = loadShell({
-    attributes: { 'data-read-url': '/read?view=inbox' },
+    attributes: { 'data-read-url': '/read?view=inbox', 'data-reader': 'closed' },
     fetch: url => new Promise(resolve => pending.push({ url, resolve })),
   });
   dispatch(rows[0], 'click');

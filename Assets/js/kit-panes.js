@@ -279,6 +279,8 @@
       new window.ResizeObserver(() => refreshSplitters.forEach(refresh => refresh())).observe(shell);
     }
     markFocus(pane('list'));
+    const initialRow = selected();
+    if (initialRow && attr('reader') !== 'closed') read(initialRow);
 
     for (const type of ['focusin', 'pointerdown']) {
       shell.addEventListener(type, event => {
