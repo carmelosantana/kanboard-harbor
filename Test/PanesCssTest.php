@@ -45,6 +45,21 @@ class PanesCssTest extends TestCase
         $this->assertRule($selector, 'flex:\s*none\s*;', $this->css);
     }
 
+    public function testReaderBylineUsesTwoColumnsWithoutAnAvatar(): void
+    {
+        $this->assertRule(
+            '.byline:not(:has(> .avatar))',
+            'grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto\s*;',
+            $this->css
+        );
+    }
+
+    public function testReaderBylineNameCanShrinkAndWrapByWord(): void
+    {
+        $this->assertRule('.byline .who', 'min-width:\s*0\s*;', $this->css);
+        $this->assertRule('.byline .who', 'overflow-wrap:\s*normal\s*;', $this->css);
+    }
+
     public function testMirroredLayoutsPutNavigationLast(): void
     {
         foreach (['list s2 reader s1 nav', 'list s1 nav', 'main s1 nav'] as $row) {

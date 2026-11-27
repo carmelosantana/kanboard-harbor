@@ -221,8 +221,9 @@ html[data-density="compact"] :where([data-slot="pane-shell"]) [data-slot="pane-h
 :where([data-slot="pane-shell"]) [data-slot="reader-header"] { padding: 16px 20px 12px; border-bottom: 1px solid var(--row-line); display: grid; gap: 8px; }
 :where([data-slot="pane-shell"]) [data-slot="reader-header"] h2 { margin: 0; font-size: 20px; line-height: 28px; }
 :where([data-slot="pane-shell"]) .byline { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; }
+:where([data-slot="pane-shell"]) .byline:not(:has(> .avatar)) { grid-template-columns: minmax(0, 1fr) auto; }
 :where([data-slot="pane-shell"]) .byline .avatar { grid-row: span 2; }
-:where([data-slot="pane-shell"]) .byline .who { font-weight: 600; }
+:where([data-slot="pane-shell"]) .byline .who { min-width: 0; overflow-wrap: normal; font-weight: 600; }
 :where([data-slot="pane-shell"]) .byline .to, :where([data-slot="pane-shell"]) .byline .when { font-size: 13px; color: var(--muted-foreground); }
 :where([data-slot="pane-shell"]) .avatar {
   width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
