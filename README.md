@@ -88,6 +88,7 @@ Design spec: `docs/specs/2026-11-23-harbor-design-system-design.md` in the suite
 
 Request `panes` from your `kit:modules` listener on routes that render the shell. With Harbor enabled, call
 `paneShell()` in your template with a stable, plugin-specific view key.
+When the shell sits inside a narrower box than the page, wrap it in `<div data-slot="pane-host">`: the shell then switches to the icon rail and one-pane layout at its own width (900 px, 640 px) instead of the viewport's.
 
 ```php
 <?= $this->kit->paneShell('example.inbox', [
