@@ -546,6 +546,12 @@
         document.addEventListener('click', function (event) {
             event.target.closest?.('[data-shortcut-close]')?.closest('[data-slot="shortcut-sheet"]')?.close();
         });
+        document.addEventListener('input', function (event) {
+            var input = event.target;
+            if (input.type !== 'range') return;
+            var output = input.closest('[data-slot="range"]')?.querySelector('output');
+            if (output) output.value = input.value;
+        });
         document.addEventListener('keydown', openShortcutSheet);
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', prepareSubtaskRows);

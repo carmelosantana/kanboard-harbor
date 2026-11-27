@@ -13,6 +13,44 @@ use KanboardTests\units\Base;
 
 class KitHelperTest extends Base
 {
+    public function testRangeRendersALabelledNativeInputWithAnAssociatedOutputAndOptionalTicks(): void
+    {
+        (new Plugin($this->container))->initialize();
+        $kit = $this->container['template']->kit;
+        $html = $kit->range('Exposure', 'exposure', 0.0, 2.0, 0.1, 1.0, ticks: [0, 1, 2]);
+
+        $document = \Dom\HTMLDocument::createFromString($html, LIBXML_NOERROR);
+        $range = $document->querySelector('[data-slot="range"]');
+        $this->assertNotNull($range);
+        $input = $range->querySelector('input[type="range"]');
+        $this->assertNotNull($input);
+        $id = $input->getAttribute('id');
+        $this->assertNotEmpty($id);
+        foreach (['name' => 'exposure', 'min' => '0', 'max' => '2', 'step' => '0.1', 'value' => '1'] as $attr => $value) {
+            $this->assertSame($value, $input->getAttribute($attr), $attr);
+        }
+        $this->assertSame($id, $range->querySelector('label')->getAttribute('for'));
+        $this->assertSame('Exposure', $range->querySelector('label')->textContent);
+        $output = $range->querySelector('output');
+        $this->assertSame($id, $output->getAttribute('for'));
+        $this->assertSame('1', $output->textContent);
+
+        $list = $range->querySelector('datalist');
+        $this->assertNotEmpty($list->getAttribute('id'));
+        $this->assertSame($list->getAttribute('id'), $input->getAttribute('list'));
+        $ticks = [];
+        foreach ($list->querySelectorAll('option') as $option) {
+            $ticks[] = $option->getAttribute('value');
+        }
+        $this->assertSame(['0', '1', '2'], $ticks);
+
+        $withoutTicks = $kit->range('<Exposure> & contrast', 'exposure', 0.0, 2.0, 0.1, 1.0);
+        $this->assertStringContainsString('&lt;Exposure&gt; &amp; contrast', $withoutTicks);
+        $this->assertStringNotContainsString('<datalist', $withoutTicks);
+        $this->assertStringNotContainsString(' list=', $withoutTicks);
+        $this->assertStringNotContainsString('id="' . $id . '"', $withoutTicks);
+    }
+
     public function testThemeDropdownOffersBothDensitiesInThePostForm(): void
     {
         $this->container['userSession']->initialize($this->container['userModel']->getById(1));
@@ -130,7 +168,7 @@ class KitHelperTest extends Base
         $response->expects($this->once())->method('html')->with($this->callback(function (string $html): bool {
             $this->assertStringContainsString('Style guide', $html);
             $this->assertMatchesRegularExpression('~<a\b[^>]*\bhref="[^"]*Harbor[^"]*"[^>]*>Style guide</a>~', $html);
-            foreach (['pill', 'callout', 'progress', 'skeleton', 'empty', 'toolbar'] as $slot) {
+            foreach (['pill', 'callout', 'progress', 'skeleton', 'empty', 'toolbar', 'range'] as $slot) {
                 $this->assertStringContainsString('data-slot="' . $slot . '"', $html);
             }
 

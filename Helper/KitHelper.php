@@ -117,6 +117,14 @@ class KitHelper extends Base
         return '<span data-slot="visually-hidden">' . $this->helper->text->e($text) . '</span>';
     }
 
+    /** @param list<int|float> $ticks */
+    public function range(string $label, string $name, float $min, float $max, float $step, float $value, array $ticks = []): string
+    {
+        $id = uniqid('harbor-range-');
+
+        return $this->template->render('Harbor:kit/range', compact('label', 'name', 'min', 'max', 'step', 'value', 'ticks', 'id'));
+    }
+
     public function callout(string $title, string $body, string $tone = 'neutral'): string
     {
         return $this->template->render('Harbor:kit/callout', compact('title', 'body', 'tone'));

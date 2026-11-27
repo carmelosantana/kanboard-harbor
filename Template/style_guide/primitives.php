@@ -17,6 +17,11 @@
 </section>
 
 <section>
+    <h3><?= t('Range slider') ?></h3>
+    <?= $this->kit->range(e('Exposure'), 'exposure', 0.0, 2.0, 0.1, 1.0, ticks: [0, 1, 2]) ?>
+</section>
+
+<section>
     <h3><?= t('Visually hidden text') ?></h3>
     <p><?= t('This icon has a text label for screen readers.') ?></p>
     <span aria-hidden="true">✓</span><?= $this->kit->visuallyHidden(t('Backup complete')) ?>

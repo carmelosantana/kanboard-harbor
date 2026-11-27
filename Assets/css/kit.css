@@ -327,6 +327,53 @@ label:has(> input[type="radio"]) > input {
   margin: 0;
 }
 
+[data-slot="range"] {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) auto;
+  justify-content: start;
+  align-items: center;
+  column-gap: var(--space-2, .5rem);
+}
+
+[data-slot="range"] > label {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+[data-slot="range"] input[type=range] {
+  accent-color: var(--primary, #2472a4);
+  width: 100%;
+  min-height: var(--control-height, 2.25rem);
+  margin: 0;
+}
+
+[data-slot="range"] input[type=range]::-webkit-slider-runnable-track {
+  background: var(--border, #ccc);
+  border-radius: 9999px;
+}
+
+[data-slot="range"] input[type=range]::-moz-range-track {
+  background: var(--border, #ccc);
+}
+
+[data-slot="range"] > output {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (forced-colors: active) {
+  [data-slot="range"] input[type=range] {
+    accent-color: auto;
+  }
+
+  [data-slot="range"] input[type=range]::-webkit-slider-runnable-track {
+    background: revert;
+  }
+
+  [data-slot="range"] input[type=range]::-moz-range-track {
+    background: revert;
+  }
+}
+
 .form-help {
   font-size: 0.8125rem;
   line-height: 1.25rem;

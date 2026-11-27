@@ -27,6 +27,23 @@ class CssContractTest extends Base
         $this->assertMatchesRegularExpression('/height:\s*var\(--control-height,\s*2\.25rem\)/', $this->css('kit.css'));
     }
 
+    public function testRangeUsesThemeTokensAndKeepsNativeForcedColours(): void
+    {
+        $css = $this->css('kit.css');
+        $input = preg_quote('[data-slot="range"] input[type=range]', '~');
+        $this->assertMatchesRegularExpression('~' . $input . '\s*\{[^}]*accent-color:\s*var\(--primary,~', $css);
+        foreach (['-webkit-slider-runnable-track', '-moz-range-track'] as $track) {
+            $this->assertMatchesRegularExpression(
+                '~' . $input . '::' . $track . '\s*\{[^}]*background:\s*var\(--border,~',
+                $css
+            );
+        }
+        $this->assertMatchesRegularExpression(
+            '~@media\s*\(forced-colors:\s*active\)\s*\{\s*' . $input . '\s*\{[^}]*accent-color:\s*auto;~',
+            $css
+        );
+    }
+
     public function testThemeMenuDensityGroupIsASubduedSection(): void
     {
         $css = $this->css('kit.css');
