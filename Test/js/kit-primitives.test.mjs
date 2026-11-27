@@ -93,6 +93,23 @@ test('copy feedback restarts after another success and rejection leaves the labe
   assert.equal(button.textContent, 'Copier');
 });
 
+test('a delegated range input updates the output text in its slot', async () => {
+  const h = harness();
+  const output = {
+    textContent: '1',
+    set value(value) { this.textContent = value; },
+  };
+  const slot = { querySelector: selector => selector === 'output' ? output : null };
+  const input = {
+    type: 'range',
+    value: '1.7',
+    closest: selector => selector === '[data-slot="range"]' ? slot : null,
+  };
+
+  await h.emit('input', { target: input });
+  assert.equal(output.textContent, '1.7');
+});
+
 test('question mark opens the sheet and consumes the core shortcut', async () => {
   const h = harness();
   const event = await h.emit('keydown', { key: '?', target: { closest: () => null } });

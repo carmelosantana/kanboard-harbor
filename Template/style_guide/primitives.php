@@ -18,7 +18,7 @@
 
 <section>
     <h3><?= t('Range slider') ?></h3>
-    <?= $this->kit->range(e('Exposure'), 'exposure', 0.0, 2.0, 0.1, 1.0, ticks: [0, 1, 2]) ?>
+    <?= $this->kit->range(t('Exposure'), 'exposure', 0.0, 2.0, 0.1, 1.0, ticks: [0, 1, 2]) ?>
 </section>
 
 <section>
