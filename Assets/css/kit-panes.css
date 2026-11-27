@@ -281,6 +281,10 @@ html[data-density="compact"] :where([data-slot="pane-shell"]) [data-slot="pane-h
   font-size: 12px; color: var(--muted-foreground);
 }
 :where([data-slot="pane-shell"]) [data-slot="status-bar"] .spacer { flex: 1; }
+:where([data-slot="pane-shell"]) [data-slot="status-bar"] button[data-view-toggle] {
+  white-space: nowrap;
+  flex: none;
+}
 
 /* ── View menu (the customisation surface) ────────────────────────────── */
 :where([data-slot="pane-shell"]) .view-wrap { position: relative; }

@@ -38,6 +38,13 @@ class PanesCssTest extends TestCase
         $this->assertRule('[data-slot="view-menu"][hidden]', 'display:\s*none\s*;', $this->css);
     }
 
+    public function testStatusBarViewButtonStaysOnOneLine(): void
+    {
+        $selector = '[data-slot="status-bar"] button[data-view-toggle]';
+        $this->assertRule($selector, 'white-space:\s*nowrap\s*;', $this->css);
+        $this->assertRule($selector, 'flex:\s*none\s*;', $this->css);
+    }
+
     public function testMirroredLayoutsPutNavigationLast(): void
     {
         foreach (['list s2 reader s1 nav', 'list s1 nav', 'main s1 nav'] as $row) {
