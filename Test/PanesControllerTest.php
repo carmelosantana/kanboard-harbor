@@ -37,14 +37,14 @@ class PanesControllerTest extends Base
         $this->assertSame('{"layout":"columns"}', $this->container['userMetadataModel']->get(1, 'harbor_panes.chat.channel'));
     }
 
-    public function testInvalidChatReaderPreferenceIsDropped(): void
+    public function testInvalidChatReaderPreferenceDoesNotCreateMetadata(): void
     {
         [$controller, $response] = $this->prepareRequest('{"reader":"bogus"}', view: 'chat.channel');
         $response->expects($this->once())->method('json')->with(['saved' => true]);
 
         $controller->save();
 
-        $this->assertSame('{}', $this->container['userMetadataModel']->get(1, 'harbor_panes.chat.channel'));
+        $this->assertSame([], $this->container['userMetadataModel']->getAll(1));
     }
 
     public function testSaveDropsInvalidLayoutAndKeepsValidWidth(): void
@@ -69,14 +69,47 @@ class PanesControllerTest extends Base
         $this->assertSame('{"layout":"columns","--nav-w":"300px"}', $metadata->get(1, self::MAIL_KEY));
     }
 
-    public function testEmptyPreferencesAreStoredAsAnObject(): void
+    public function testEmptyPreferencesDoNotCreateMetadata(): void
     {
         [$controller, $response] = $this->prepareRequest('{}');
         $response->expects($this->once())->method('json')->with(['saved' => true]);
 
         $controller->save();
 
-        $this->assertSame('{}', $this->container['userMetadataModel']->get(1, self::MAIL_KEY));
+        $this->assertSame([], $this->container['userMetadataModel']->getAll(1));
+    }
+
+    public function testNewViewIsRejectedAtThePreferenceRowLimit(): void
+    {
+        [$controller, $response] = $this->prepareRequest(view: 'view-new');
+        $metadata = $this->container['userMetadataModel'];
+        $values = ['unrelated' => 'kept'];
+        for ($index = 0; $index < 50; $index++) {
+            $values['harbor_panes.view-' . $index] = '{"layout":"stacked"}';
+        }
+        $metadata->save(1, $values);
+        $response->expects($this->once())->method('json')->with(['error' => 'too_many_views'], 409);
+
+        $controller->save();
+
+        $this->assertFalse($metadata->exists(1, 'harbor_panes.view-new'));
+        $this->assertSame('kept', $metadata->get(1, 'unrelated'));
+    }
+
+    public function testExistingViewCanBeSavedAtThePreferenceRowLimit(): void
+    {
+        [$controller, $response] = $this->prepareRequest('{"layout":"columns"}', view: 'view-0');
+        $metadata = $this->container['userMetadataModel'];
+        $values = [];
+        for ($index = 0; $index < 50; $index++) {
+            $values['harbor_panes.view-' . $index] = '{"layout":"stacked"}';
+        }
+        $metadata->save(1, $values);
+        $response->expects($this->once())->method('json')->with(['saved' => true]);
+
+        $controller->save();
+
+        $this->assertSame('{"layout":"columns"}', $metadata->get(1, 'harbor_panes.view-0'));
     }
 
     /** @dataProvider actions */

@@ -10,6 +10,8 @@ use stdClass;
 
 class PanesController extends BaseController
 {
+    private const MAX_PREFERENCE_ROWS = 50;
+
     public function save(): void
     {
         $target = $this->preferenceTarget();
@@ -25,6 +27,22 @@ class PanesController extends BaseController
         }
 
         $clean = Preferences::clean((array) $body, [], []);
+        if ($clean === []) {
+            $this->response->json(['saved' => true]);
+            return;
+        }
+
+        if (!$this->userMetadataModel->exists($userId, $key)) {
+            $viewCount = count(array_filter(
+                array_keys($this->userMetadataModel->getAll($userId)),
+                static fn (string $name): bool => str_starts_with($name, 'harbor_panes.')
+            ));
+            if ($viewCount >= self::MAX_PREFERENCE_ROWS) {
+                $this->response->json(['error' => 'too_many_views'], 409);
+                return;
+            }
+        }
+
         $stored = json_decode($this->userMetadataModel->get($userId, $key));
         $existing = $stored instanceof stdClass ? (array) $stored : [];
         $value = json_encode((object) array_replace($existing, $clean));
