@@ -8,21 +8,72 @@ use Psr\Log\LoggerInterface;
 
 class PresetRegistryTest extends TestCase
 {
-    public function testHookAddsPresetsAndCanOverrideABuiltIn(): void
+    public function testHookAddsPresetsAndRefusesToOverrideABuiltIn(): void
     {
         $hook = new Hook();
         $retro = self::descriptor();
         $replacement = ['id' => 'shadcn', 'label' => 'Custom Shadcn'] + $retro;
         $hook->on('harbor:presets', static fn () => $retro);
         $hook->on('harbor:presets', static fn () => [$replacement]);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('warning');
 
-        $presets = PresetRegistry::fromHook($hook)->all();
+        $presets = PresetRegistry::fromHook($hook, $logger)->all();
 
         $this->assertSame(['newburgh', 'shadcn', 'retro'], array_keys($presets));
         $this->assertSame('Newburgh', $presets['newburgh']['label']);
         $this->assertNull($presets['newburgh']['stylesheet']);
-        $this->assertSame($replacement, $presets['shadcn']);
+        $this->assertSame('Shadcn', $presets['shadcn']['label']);
         $this->assertSame($retro, $presets['retro']);
+    }
+
+    /** @dataProvider allowedBackgrounds */
+    public function testAllowedColorBackgroundsAreAccepted(string $background): void
+    {
+        $hook = new Hook();
+        $descriptor = self::descriptor();
+        $descriptor['background']['light'] = $background;
+        $hook->on('harbor:presets', static fn () => $descriptor);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->never())->method('warning');
+
+        $presets = PresetRegistry::fromHook($hook, $logger)->all();
+
+        $this->assertSame($background, $presets['retro']['background']['light']);
+    }
+
+    public static function allowedBackgrounds(): iterable
+    {
+        yield 'short hex' => ['#abc'];
+        yield 'short hex with alpha' => ['#abcd'];
+        yield 'long hex' => ['#abcdef'];
+        yield 'long hex with alpha' => ['#abcdef12'];
+        yield 'rgb' => ['rgb(0 0 0 / 50%)'];
+        yield 'rgba' => ['rgba(0, 0, 0, .5)'];
+        yield 'hsl' => ['hsl(30 25% 97%)'];
+        yield 'hsla' => ['hsla(30, 25%, 97%, .5)'];
+        yield 'oklch' => ['oklch(.145 0 0)'];
+        yield 'oklab' => ['oklab(.1 .2 -.3)'];
+        yield 'lab' => ['lab(50% 0 0)'];
+        yield 'lch' => ['lch(50% 30 40)'];
+        yield 'color' => ['color(display-p3 1 0 0 / 50%)'];
+    }
+
+    public function testBuiltInPresetBackgroundsSatisfyHookValidation(): void
+    {
+        $newburgh = ['id' => 'newburgh-copy', 'label' => 'Newburgh copy'] + self::descriptor();
+        $newburgh['background'] = ['light' => 'hsl(30 25% 97%)', 'dark' => 'hsl(210 50% 6%)'];
+        $shadcn = ['id' => 'shadcn-copy', 'label' => 'Shadcn copy'] + self::descriptor();
+        $shadcn['background'] = ['light' => 'oklch(1 0 0)', 'dark' => 'oklch(.145 0 0)'];
+        $hook = new Hook();
+        $hook->on('harbor:presets', static fn () => [$newburgh, $shadcn]);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->never())->method('warning');
+
+        $presets = PresetRegistry::fromHook($hook, $logger)->all();
+
+        $this->assertSame($newburgh['background'], $presets['newburgh-copy']['background']);
+        $this->assertSame($shadcn['background'], $presets['shadcn-copy']['background']);
     }
 
     public function testThrowingListenerIsLoggedAndDoesNotStopPresetResolution(): void
@@ -103,6 +154,10 @@ class PresetRegistryTest extends TestCase
         yield 'missing dark background' => [['background' => ['light' => '#f3efe2']]];
         yield 'URL in light background' => [['background' => ['light' => 'url(https://example.test/a.png)', 'dark' => '#16150f']]];
         yield 'mixed-case URL in dark background' => [['background' => ['light' => '#f3efe2', 'dark' => 'UrL(https://example.test/b.png)']]];
+        yield 'escaped URL function' => [['background' => ['light' => '\\75rl(https://example.test/a.png)', 'dark' => '#16150f']]];
+        yield 'image set' => [['background' => ['light' => 'image-set("a.png" 1x)', 'dark' => '#16150f']]];
+        yield 'quote' => [['background' => ['light' => 'rgb("0" 0 0)', 'dark' => '#16150f']]];
+        yield 'backslash' => [['background' => ['light' => 'rgb(0 0 \\0)', 'dark' => '#16150f']]];
     }
 
     private static function descriptor(): array

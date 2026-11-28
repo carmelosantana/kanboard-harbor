@@ -29,6 +29,7 @@ final class PresetRegistry
     public static function fromHook(Hook $hook, ?LoggerInterface $logger = null): self
     {
         $registry = new self();
+        $builtInIds = array_keys($registry->presets);
         foreach ($hook->getListeners('harbor:presets') as $listenerIndex => $listener) {
             try {
                 $result = $listener();
@@ -45,7 +46,7 @@ final class PresetRegistry
 
             $descriptors = is_array($result) && array_is_list($result) ? $result : [$result];
             foreach ($descriptors as $descriptor) {
-                if (!self::isValid($descriptor)) {
+                if (!self::isValid($descriptor) || in_array($descriptor['id'], $builtInIds, true)) {
                     self::warn($logger, 'Harbor skipped an invalid harbor:presets descriptor.');
                     continue;
                 }
@@ -102,8 +103,9 @@ final class PresetRegistry
     private static function isValidBackground(mixed $value): bool
     {
         return is_string($value)
-            && trim($value) !== ''
-            && strpbrk($value, ';<}') === false
-            && stripos($value, 'url(') === false;
+            && preg_match(
+                '~\A(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgb|rgba|hsl|hsla|oklch|oklab|lab|lch|color)\([0-9a-z.,%\s/+\-]{1,48}\))\z~',
+                $value
+            ) === 1;
     }
 }
