@@ -49,7 +49,7 @@ final class Preferences
 
     public static function viewKey(string $view): string
     {
-        if (!preg_match('/\A[a-z0-9][a-z0-9_.-]{0,63}\z/', $view)) {
+        if (!preg_match('/\A[a-z0-9][a-z0-9_.-]{0,36}\z/', $view)) {
             throw new InvalidArgumentException('Invalid pane view.');
         }
 

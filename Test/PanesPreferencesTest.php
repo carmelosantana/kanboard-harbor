@@ -98,10 +98,10 @@ class PanesPreferencesTest extends TestCase
         ));
     }
 
-    public function testBuildsMetadataKeyForValidView(): void
+    public function testBuildsMetadataKeyForValidViewAtTheColumnBoundary(): void
     {
         $this->assertSame('harbor_panes.mail.inbox', Preferences::viewKey('mail.inbox'));
-        $view = '0' . str_repeat('a', 60) . '._-';
+        $view = '0' . str_repeat('a', 33) . '._-';
         $this->assertSame('harbor_panes.' . $view, Preferences::viewKey($view));
     }
 
@@ -116,7 +116,7 @@ class PanesPreferencesTest extends TestCase
     {
         yield ['../x'];
         yield [''];
-        yield [str_repeat('a', 65)];
+        yield '38-character view' => [str_repeat('a', 38)];
         yield ['Mail.inbox'];
         yield ["mail.inbox\n"];
     }
