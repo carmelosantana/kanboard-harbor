@@ -5,7 +5,7 @@ All notable changes to Harbor (formerly ShadcnTheme) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 2.2.0 (unreleased)
+## 2.2.0 — 2026-11-28
 
 ### Added
 
@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added the `harbor:presets` hook so plugins can provide presets with light and dark first-paint backgrounds and a stylesheet.
 - Added **Settings → Harbor → Appearance** so administrators can choose the site-wide preset.
 
-## [2.1.0] - Unreleased
+## 2.1.0 — not released separately; shipped in 2.2.0
 
 ### Added
 
