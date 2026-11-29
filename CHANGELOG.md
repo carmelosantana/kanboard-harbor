@@ -5,6 +5,18 @@ All notable changes to Harbor (formerly ShadcnTheme) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.3.0 — 2026-11-29
+
+### Added
+
+- Added the admin settings kit: a settings surface with split and indexed layouts, setting rows and sections, field width tokens, settings controls and lists, a sticky save bar with validation, a secret field that never echoes the stored value, and a test action for connection checks. The style guide documents the settings markup contract.
+- Added indexed settings navigation for multi-page settings.
+- **Settings → Harbor → Appearance** uses the settings kit layout.
+
+### Fixed
+
+- Test actions are guarded while the form has unsaved changes, and discarding changes restores the stored secret placeholder.
+
 ## 2.2.0 — 2026-11-28
 
 ### Added
