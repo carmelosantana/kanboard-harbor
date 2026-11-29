@@ -1,1 +1,179 @@
 /* Harbor settings surface module */
+
+[data-slot="settings-page"] {
+  max-width: var(--settings-measure, 46rem);
+}
+
+[data-slot="settings-page"][data-layout="split"] {
+  max-width: var(--settings-wide, 64rem);
+}
+
+[data-slot="settings-intro"] {
+  display: grid;
+  gap: var(--space-2, .5rem);
+  margin: 0 0 var(--settings-section-gap, var(--space-8, 2rem));
+  color: var(--muted-foreground, #555);
+}
+
+[data-slot="settings-intro"] > p { margin: 0; max-width: 62ch; }
+[data-slot="settings-intro"] > [data-part="pills"] { display: flex; flex-wrap: wrap; gap: var(--space-2, .5rem); }
+
+/* Sections */
+[data-slot="settings-section"] {
+  margin: 0 0 var(--settings-section-gap, var(--space-8, 2rem));
+  scroll-margin-top: var(--space-4, 1rem);
+}
+
+/* kit.css styles every bare <header> (app bar); a section header resets that. */
+[data-slot="settings-section"] > header {
+  position: static;
+  height: auto;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1, .25rem);
+  margin-bottom: var(--space-4, 1rem);
+}
+
+[data-slot="settings-section"] > header h3 { margin: 0; }
+
+[data-slot="settings-section"] > header p {
+  margin: 0;
+  max-width: 62ch;
+  font-size: .8125rem;
+  color: var(--muted-foreground, #555);
+}
+
+[data-slot="settings-section"] > [data-part="body"] {
+  display: grid;
+  gap: var(--settings-row-gap, var(--space-5, 1.25rem));
+}
+
+/* Plugin extras: same rows, marked as the plugin's own feature. */
+[data-part="extra-tag"] {
+  font-size: .6875rem;
+  font-weight: 500;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground, #555);
+  border: 1px solid var(--border, #ddd);
+  border-radius: 999px;
+  padding: 0 .5rem;
+  margin-left: var(--space-2, .5rem);
+  vertical-align: .125rem;
+}
+
+/* Setting rows */
+[data-slot="setting"] {
+  --w: var(--field-md, 32ch);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "label" "desc" "control";
+  align-items: start;
+  min-width: 0;
+}
+
+[data-slot="setting"] > label,
+[data-slot="setting"] > [data-part="label"] {
+  grid-area: label;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, .5rem);
+  margin: 0 0 var(--space-1, .25rem);
+  font-weight: 500;
+}
+
+[data-slot="setting"] > [data-part="desc"] {
+  grid-area: desc;
+  margin: 0 0 var(--space-2, .5rem);
+  max-width: 62ch;
+  font-size: .8125rem;
+  line-height: 1.25rem;
+  color: var(--muted-foreground, #555);
+}
+
+[data-slot="setting"] > [data-part="desc"] code { font-size: .75rem; }
+
+[data-slot="setting"] > [data-part="control"] {
+  grid-area: control;
+  display: grid;
+  gap: var(--space-2, .5rem);
+  min-width: 0;
+  justify-items: start;
+}
+
+/* Width tokens. The control keeps its padding; the token is the text it holds. */
+[data-slot="setting"][data-width="xs"]   { --w: var(--field-xs, 8ch); }
+[data-slot="setting"][data-width="sm"]   { --w: var(--field-sm, 16ch); }
+[data-slot="setting"][data-width="md"]   { --w: var(--field-md, 32ch); }
+[data-slot="setting"][data-width="lg"]   { --w: var(--field-lg, 56ch); }
+[data-slot="setting"][data-width="full"] { --w: var(--field-full, 100%); }
+
+[data-slot="setting"] [data-part="control"] :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea) {
+  width: min(100%, calc(var(--w, 32ch) + 2 * var(--control-px, .75rem) + 2px));
+}
+
+[data-slot="setting"] [data-part="control"] select {
+  width: min(100%, calc(var(--w, 32ch) + 2 * var(--control-px, .75rem) + 2rem));
+}
+
+[data-slot="setting"][data-width="full"] [data-part="control"],
+[data-slot="setting"][data-width="full"] [data-part="control"] :is(input:not([type="checkbox"], [type="radio"]), select, textarea, table) {
+  justify-items: stretch;
+  width: 100%;
+}
+
+/* Inline unit after a short control ("minutes", "per hour"). */
+[data-part="with-unit"] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2, .5rem);
+  color: var(--muted-foreground, #555);
+  font-size: .8125rem;
+}
+
+/* Inline validation. */
+[data-slot="setting"] [data-part="error"] {
+  margin: 0;
+  font-size: .8125rem;
+  color: var(--destructive-text, #a52824);
+}
+[data-slot="setting"] [data-part="error"]::before { content: "⚠ "; }
+
+[data-slot="setting"]:has([aria-invalid="true"]) > label { color: var(--destructive-text, #a52824); }
+
+:root [data-slot="setting"] [aria-invalid="true"] {
+  border-color: var(--destructive, #a52824);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--destructive, #a52824) 20%, transparent);
+}
+
+/* Source pill next to a label: "config.php", "env", "default". */
+[data-part="source"] {
+  font-size: .6875rem;
+  font-weight: 500;
+  font-family: var(--font-mono, monospace);
+  color: var(--muted-foreground, #555);
+  background: var(--muted, #eee);
+  border-radius: var(--radius-sm, .25rem);
+  padding: 0 .375rem;
+}
+
+/* Toggle rows: label + desc beside the switch. */
+[data-slot="setting"][data-kind="toggle"] {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "control label" "control desc";
+  column-gap: var(--space-3, .75rem);
+}
+[data-slot="setting"][data-kind="toggle"] > [data-part="control"] { padding-top: .125rem; }
+[data-slot="setting"][data-kind="toggle"] > [data-part="desc"] { margin-bottom: 0; }
+
+/* Action rows (danger zone, one-off operations): text left, button right. */
+[data-slot="setting"][data-kind="action"] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "label control" "desc control";
+  column-gap: var(--space-4, 1rem);
+}
+[data-slot="setting"][data-kind="action"] > [data-part="desc"] { margin-bottom: 0; }
+[data-slot="setting"][data-kind="action"] > [data-part="control"] { align-self: center; }
