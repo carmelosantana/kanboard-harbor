@@ -6,8 +6,10 @@ import { setImmediate } from 'node:timers/promises';
 class Element {
   constructor(tag, attributes = {}) {
     this.tag = tag;
+    this.nodeType = 1;
     this.attributes = new Map(Object.entries(attributes));
     this.children = [];
+    this.childNodes = [];
     this.listeners = [];
     this.textContent = '';
     this.hidden = false;
@@ -30,7 +32,8 @@ class Element {
 
   append(...children) {
     children.forEach(child => { child.parentElement = this; });
-    this.children.push(...children);
+    this.childNodes.push(...children);
+    this.children.push(...children.filter(child => child.nodeType === 1));
   }
 
   matches(selector) {
@@ -95,8 +98,19 @@ function setting(name, errorAttributes = {}) {
   return { row, field, error };
 }
 
-function fixture({ autoBind = false, children = [], fetch } = {}) {
+function section(id, title, attributes = {}, ...rows) {
+  const element = new Element('section', { 'data-slot': 'settings-section', id, ...attributes });
+  const header = new Element('header');
+  const heading = new Element('h3');
+  heading.append({ nodeType: 3, textContent: title });
+  header.append(heading);
+  element.append(header, ...rows);
+  return { element, heading };
+}
+
+function fixture({ autoBind = false, children = [], fetch, layout, serverError = false } = {}) {
   const document = new Element('document');
+  document.createElement = tag => new Element(tag);
   document.readyState = 'loading';
   const location = new URL('https://board.example/kanboard/?controller=Config');
   const window = { location, fetch };
@@ -110,8 +124,25 @@ function fixture({ autoBind = false, children = [], fetch } = {}) {
   const second = setting('second');
   state.textContent = 'All changes saved';
   bar.append(state, discard);
-  form.append(first.row, second.row, ...children, bar);
-  page.append(form);
+  const index = new Element('nav', { 'data-slot': 'settings-index' });
+  const general = section('general', 'General', {}, first.row).element;
+  const security = section('security', 'Security', {}, second.row).element;
+  const extra = section('sharing', ' Sharing ', { 'data-variant': 'extra', 'data-own-actions': '' });
+  const tag = new Element('span', { 'data-part': 'extra-tag' });
+  tag.textContent = 'Vault';
+  extra.heading.append(tag);
+  const danger = section('danger', 'Danger zone', { 'data-tone': 'danger', 'data-own-actions': '' }).element;
+  form.append(general, security, ...children, bar);
+  if (layout) {
+    page.setAttribute('data-layout', layout);
+    page.append(index, form, extra.element, danger);
+  } else {
+    page.append(form);
+  }
+  if (serverError) {
+    second.field.setAttribute('aria-invalid', 'true');
+    second.error.hidden = false;
+  }
   document.append(page);
   let resets = 0;
   form.reset = () => {
@@ -127,7 +158,12 @@ function fixture({ autoBind = false, children = [], fetch } = {}) {
   if (autoBind) document.dispatch('DOMContentLoaded');
   else window.KitSettings.bind(page);
 
-  return { bar, state, discard, first, second, resets: () => resets };
+  return { page, index, bar, state, discard, first, second, resets: () => resets };
+}
+
+function assertCurrent(page, index, id) {
+  assert.deepEqual(page.querySelectorAll('[data-current]').map(section => section.id), [id]);
+  assert.deepEqual(index.querySelectorAll('[aria-current="true"]').map(link => link.getAttribute('href')), ['#' + id]);
 }
 
 function invalidate(field, message) {
@@ -197,6 +233,66 @@ test('DOMContentLoaded binds the settings page', () => {
   const { bar, first } = fixture({ autoBind: true });
   first.field.dispatch('input');
   assert.equal(bar.hasAttribute('data-dirty'), true);
+});
+
+test('indexed layout builds links grouped by core, extra and danger sections', () => {
+  const { page, index } = fixture({ layout: 'indexed', autoBind: true });
+  assert.deepEqual(index.children.map(node => node.tag), ['a', 'a', 'hr', 'a', 'hr', 'a']);
+  const links = index.querySelectorAll('a');
+  assert.deepEqual(links.map(link => link.textContent), ['General', 'Security', 'Sharing', 'Danger zone']);
+  assert.deepEqual(links.map(link => link.getAttribute('href')), ['#general', '#security', '#sharing', '#danger']);
+  assert.deepEqual(links.map(link => link.getAttribute('data-tone')), [null, null, null, 'danger']);
+  assert.equal(page.hasAttribute('data-ready'), true);
+  assertCurrent(page, index, 'general');
+});
+
+test('clicking an index link selects its section and moves aria-current', () => {
+  const { page, index } = fixture({ layout: 'indexed' });
+  const [, link] = index.querySelectorAll('a');
+  link.dispatch('click');
+  assertCurrent(page, index, 'security');
+});
+
+test('sections with their own actions hide the save bar only while clean', () => {
+  const { index, bar, first, discard } = fixture({ layout: 'indexed' });
+  const [generalLink, , extraLink] = index.querySelectorAll('a');
+  assert.equal(bar.hidden, false);
+  extraLink.dispatch('click');
+  assert.equal(bar.hidden, true);
+  first.field.dispatch('input');
+  assert.equal(bar.hidden, false);
+  discard.dispatch('click');
+  assert.equal(bar.hidden, true);
+  generalLink.dispatch('click');
+  assert.equal(bar.hidden, false);
+  first.field.dispatch('change');
+  extraLink.dispatch('click');
+  assert.equal(bar.hidden, false);
+});
+
+test('native validation opens the first invalid field’s section', () => {
+  const { page, index, first, second } = fixture({ layout: 'indexed' });
+  const [, , extraLink] = index.querySelectorAll('a');
+  extraLink.dispatch('click');
+  invalidate(second.field, 'Enter a valid number.');
+  assertCurrent(page, index, 'security');
+  invalidate(first.field, 'This field is required.');
+  invalidate(second.field, 'Enter a valid number.');
+  assertCurrent(page, index, 'general');
+});
+
+test('indexed layout opens a server-rendered invalid field’s section on load', () => {
+  const { page, index } = fixture({ layout: 'indexed', serverError: true });
+  assertCurrent(page, index, 'security');
+});
+
+test('split layout leaves the index empty and sections visible', () => {
+  const { page, index, bar, second } = fixture({ layout: 'split', serverError: true });
+  invalidate(second.field, 'Enter a valid number.');
+  assert.equal(index.children.length, 0);
+  assert.equal(page.hasAttribute('data-ready'), false);
+  assert.equal(page.querySelectorAll('[data-current]').length, 0);
+  assert.equal(bar.hidden, false);
 });
 
 function secretFixture() {

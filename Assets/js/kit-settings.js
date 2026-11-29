@@ -2,6 +2,7 @@
   'use strict';
 
   const invalidField = '[aria-invalid="true"]';
+  const settingsSection = '[data-slot="settings-section"]';
   let nextErrorId = 0;
 
   function errorFor(field) {
@@ -98,7 +99,51 @@
     });
   }
 
-  function bindForm(form) {
+  function bindIndex(page) {
+    if (page.getAttribute('data-layout') !== 'indexed') return;
+    const index = page.querySelector('[data-slot="settings-index"]');
+    const sections = page.querySelectorAll(settingsSection);
+    if (!index || !sections.length) return;
+
+    let previousGroup;
+    const links = Array.from(sections, section => {
+      const danger = section.getAttribute('data-tone') === 'danger';
+      const group = danger ? 'danger' : section.getAttribute('data-variant') === 'extra' ? 'extra' : 'core';
+      if (previousGroup && previousGroup !== group) index.append(document.createElement('hr'));
+      previousGroup = group;
+
+      const link = document.createElement('a');
+      const heading = section.querySelector('h3');
+      const title = Array.from(heading?.childNodes ?? []).find(node => node.nodeType === 3);
+      link.textContent = title?.textContent.trim() ?? '';
+      link.setAttribute('href', '#' + section.id);
+      if (danger) link.setAttribute('data-tone', 'danger');
+      link.addEventListener('click', () => showSection(section));
+      index.append(link);
+      return link;
+    });
+
+    const bar = page.querySelector('[data-slot="save-bar"]');
+    let activeSection;
+    function showSection(section) {
+      if (section && section !== activeSection) {
+        activeSection = section;
+        sections.forEach((item, i) => {
+          item.toggleAttribute('data-current', item === section);
+          links[i].setAttribute('aria-current', String(item === section));
+        });
+      }
+      if (bar) {
+        bar.hidden = activeSection.hasAttribute('data-own-actions') && !bar.hasAttribute('data-dirty');
+      }
+    }
+
+    showSection(sections[0]);
+    page.setAttribute('data-ready', '');
+    return showSection;
+  }
+
+  function bindForm(form, showSection) {
     form.querySelectorAll('[data-slot="secret"]').forEach(secret => bindSecret(form, secret));
     form.querySelectorAll('[data-slot="test-action"]').forEach(slot => bindTestAction(form, slot));
 
@@ -106,8 +151,9 @@
     const state = bar?.querySelector('[data-part="state"]');
     if (!state) return;
 
-    function updateState() {
-      const count = form.querySelectorAll(invalidField).length;
+    function updateState(openInvalidSection = false) {
+      const invalid = form.querySelectorAll(invalidField);
+      const count = invalid.length;
       if (count === 1) {
         state.textContent = '1 field needs fixing';
       } else if (count > 1) {
@@ -115,6 +161,7 @@
       } else {
         state.textContent = bar.hasAttribute('data-dirty') ? 'Unsaved changes' : 'All changes saved';
       }
+      showSection?.(openInvalidSection ? invalid[0]?.closest(settingsSection) : undefined);
     }
 
     function onEdit(event) {
@@ -142,7 +189,7 @@
       if (!descriptions.includes(error.id)) {
         field.setAttribute('aria-describedby', [...descriptions, error.id].join(' '));
       }
-      updateState();
+      updateState(true);
     }, true);
 
     bar.querySelector('[data-action="discard"]')?.addEventListener('click', () => {
@@ -151,10 +198,13 @@
       bar.toggleAttribute('data-dirty', false);
       updateState();
     });
+
+    if (showSection) updateState(true);
   }
 
   function bind(root) {
-    root.querySelectorAll('form[data-settings-form]').forEach(bindForm);
+    const showSection = bindIndex(root);
+    root.querySelectorAll('form[data-settings-form]').forEach(form => bindForm(form, showSection));
   }
 
   window.KitSettings = { bind };
