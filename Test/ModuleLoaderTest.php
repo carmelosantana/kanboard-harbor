@@ -59,6 +59,20 @@ class ModuleLoaderTest extends Base
         $this->assertAssets($hook, ['panes'], ['panes']);
     }
 
+    public function testRegistersSettingsAssetsOnce(): void
+    {
+        $hook = new Hook();
+        $hook->on('kit:modules', static fn (): array => ['settings']);
+        $hook->on('kit:modules', static fn (): array => ['settings']);
+
+        $loader = $this->loader($hook);
+        touch($this->assetDirectory . '/css/kit-settings.css');
+        touch($this->assetDirectory . '/js/kit-settings.js');
+        $loader->register('ConfigController', null);
+
+        $this->assertAssets($hook, ['settings'], ['settings']);
+    }
+
     public function testRegistersEachAssetOnceAcrossListeners(): void
     {
         $hook = new Hook();

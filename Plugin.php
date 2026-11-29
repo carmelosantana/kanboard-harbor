@@ -49,11 +49,11 @@ class Plugin extends Base
         $this->hook->on('kit:modules', static fn (string $controller, ?string $plugin): array =>
             $controller === 'BoardViewController' && $plugin === null ? ['board'] : []
         );
-        $this->hook->on('kit:modules', static fn (string $controller, ?string $plugin): array =>
-            $controller === 'HarborStyleGuideController' && $plugin === 'Harbor'
-                ? ['board', 'activity', 'float', 'chat', 'charts', 'ops', 'nav', 'media', 'panes']
-                : []
-        );
+        $this->hook->on('kit:modules', static fn (string $controller, ?string $plugin): array => match ([$controller, $plugin]) {
+            ['ConfigController', null], ['HarborAppearanceController', 'Harbor'] => ['settings'],
+            ['HarborStyleGuideController', 'Harbor'] => ['board', 'activity', 'float', 'chat', 'charts', 'ops', 'nav', 'media', 'panes', 'settings'],
+            default => [],
+        });
 
         $this->migrateThemePreference();
         // At normal plugin load the session has yet to open.

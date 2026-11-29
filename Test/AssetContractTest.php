@@ -37,11 +37,11 @@ class AssetContractTest extends Base
     }
 
     /** @dataProvider routes */
-    public function testLayoutAssetListeners(string $controller, array $stylesheets, array $scripts): void
+    public function testLayoutAssetListeners(string $controller, array $stylesheets, array $scripts, string $plugin = ''): void
     {
         $router = $this->createMock(Router::class);
         $router->method('getController')->willReturn($controller);
-        $router->method('getPlugin')->willReturn('');
+        $router->method('getPlugin')->willReturn($plugin);
         $this->container['router'] = $router;
 
         (new Plugin($this->container))->initialize();
@@ -62,6 +62,45 @@ class AssetContractTest extends Base
             ],
             'login' => ['AuthController', [...self::GLOBAL_CSS, 'plugins/Harbor/Assets/css/login.css'], self::GLOBAL_JS],
             'task' => ['TaskViewController', self::GLOBAL_CSS, self::GLOBAL_JS],
+            'config' => [
+                'ConfigController',
+                [...self::GLOBAL_CSS, 'plugins/Harbor/Assets/css/kit-settings.css'],
+                [...self::GLOBAL_JS, 'plugins/Harbor/Assets/js/kit-settings.js'],
+            ],
+            'appearance' => [
+                'HarborAppearanceController',
+                [...self::GLOBAL_CSS, 'plugins/Harbor/Assets/css/kit-settings.css'],
+                [...self::GLOBAL_JS, 'plugins/Harbor/Assets/js/kit-settings.js'],
+                'Harbor',
+            ],
+            'style guide' => [
+                'HarborStyleGuideController',
+                [
+                    ...self::GLOBAL_CSS,
+                    'plugins/Harbor/Assets/css/kit-float.css',
+                    'plugins/Harbor/Assets/css/kit-board.css',
+                    'plugins/Harbor/Assets/css/kit-activity.css',
+                    'plugins/Harbor/Assets/css/kit-chat.css',
+                    'plugins/Harbor/Assets/css/kit-charts.css',
+                    'plugins/Harbor/Assets/css/kit-ops.css',
+                    'plugins/Harbor/Assets/css/kit-nav.css',
+                    'plugins/Harbor/Assets/css/kit-media.css',
+                    'plugins/Harbor/Assets/css/kit-panes.css',
+                    'plugins/Harbor/Assets/css/kit-settings.css',
+                ],
+                [
+                    ...self::GLOBAL_JS,
+                    'plugins/Harbor/Assets/js/kit-float.js',
+                    'plugins/Harbor/Assets/js/kit-board.js',
+                    'plugins/Harbor/Assets/js/kit-chat.js',
+                    'plugins/Harbor/Assets/js/kit-charts.js',
+                    'plugins/Harbor/Assets/js/kit-ops.js',
+                    'plugins/Harbor/Assets/js/kit-nav.js',
+                    'plugins/Harbor/Assets/js/kit-panes.js',
+                    'plugins/Harbor/Assets/js/kit-settings.js',
+                ],
+                'Harbor',
+            ],
         ];
     }
 }
