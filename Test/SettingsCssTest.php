@@ -53,12 +53,37 @@ class SettingsCssTest extends TestCase
         $this->assertDeclaration(':root ' . self::SETTING . ' [aria-invalid="true"]', 'border-color', 'var\(--destructive,');
     }
 
-    private function assertDeclaration(string $selector, string $property, string $valuePattern): void
+    public function testSplitLayoutUsesCardSectionsAndTwoColumnRows(): void
+    {
+        $split = '[data-layout="split"] ';
+        $section = $split . '[data-slot="settings-section"]';
+        $this->assertDeclaration($split . self::SETTING, 'grid-template-columns', 'var\(--settings-label-col,\s*17rem\)\s+minmax\(0,\s*1fr\)\s*;');
+        $this->assertDeclaration($section, 'border', '1px solid var\(--border,');
+        $this->assertDeclaration($section, 'background', 'var\(--card,');
+        $this->assertDeclaration($split . '[data-part="editor"] ' . self::SETTING . ':not([data-width="full"], [data-stack])', 'grid-template-columns', '12rem\s+minmax\(0,\s*1fr\)\s*;');
+    }
+
+    public function testIndexedLayoutOnlyHidesSectionsAfterInitialization(): void
+    {
+        $selector = '[data-layout="indexed"][data-ready] [data-slot="settings-section"]:not([data-current])';
+        $this->assertDeclaration($selector, 'display', 'none\s*;');
+    }
+
+    public function testPhoneLayoutStacksRowsAndScrollsTheIndex(): void
+    {
+        $this->assertSame(1, preg_match('~@media\s*\(max-width:\s*760px\)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}~', $this->css, $phone));
+        $this->assertDeclaration('[data-layout="split"] ' . self::SETTING, 'grid-template-columns', 'minmax\(0,\s*1fr\)\s*;', $phone[1]);
+        $index = '[data-layout="indexed"] > [data-slot="settings-index"]';
+        $this->assertDeclaration($index, 'display', 'flex\s*;', $phone[1]);
+        $this->assertDeclaration($index, 'overflow-x', 'auto\s*;', $phone[1]);
+    }
+
+    private function assertDeclaration(string $selector, string $property, string $valuePattern, ?string $css = null): void
     {
         $this->assertMatchesRegularExpression(
             '~(?:^|[{}])\s*' . preg_quote($selector, '~') . '\s*\{\s*(?:[^;{}]*;\s*)*?'
                 . preg_quote($property, '~') . '\s*:\s*' . $valuePattern . '~',
-            $this->css,
+            $css ?? $this->css,
             "Expected $property in $selector"
         );
     }
