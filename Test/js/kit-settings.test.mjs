@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { setImmediate } from 'node:timers/promises';
 
 class Element {
   constructor(tag, attributes = {}) {
@@ -14,6 +15,10 @@ class Element {
 
   get id() { return this.getAttribute('id') ?? ''; }
   set id(value) { this.setAttribute('id', value); }
+  get name() { return this.getAttribute('name') ?? ''; }
+  get type() { return this.getAttribute('type') ?? ''; }
+  set type(value) { this.setAttribute('type', value); }
+  focus() { this.focused = true; }
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
   getAttribute(name) { return this.attributes.get(name) ?? null; }
   hasAttribute(name) { return this.attributes.has(name); }
@@ -29,9 +34,10 @@ class Element {
   }
 
   matches(selector) {
-    const [, tag, name, value] = selector.match(/^(\w*)\[([^=\]]+)(?:="([^"]*)")?\]$/);
-    return (!tag || this.tag === tag) && this.hasAttribute(name) &&
-      (value === undefined || this.getAttribute(name) === value);
+    const tag = selector.match(/^\w*/)[0];
+    return (!tag || this.tag === tag) &&
+      [...selector.matchAll(/\[([^=\]]+)(?:="([^"]*)")?\]/g)].every(([, name, value]) =>
+        this.hasAttribute(name) && (value === undefined || this.getAttribute(name) === value));
   }
 
   closest(selector) {
@@ -53,20 +59,25 @@ class Element {
 
   dispatch(type, { bubbles = true, cancelable = true } = {}) {
     const event = new Event(type, { bubbles, cancelable });
+    this.dispatchEvent(event);
+    return event;
+  }
+
+  dispatchEvent(event) {
     Object.defineProperty(event, 'target', { value: this });
 
     const ancestors = [];
     for (let node = this.parentElement; node; node = node.parentElement) ancestors.push(node);
     const invoke = (node, capture) => {
-      node.listeners.filter(listener => listener.type === type && listener.capture === capture)
+      node.listeners.filter(listener => listener.type === event.type && listener.capture === capture)
         .forEach(listener => listener.handler(event));
     };
 
     ancestors.slice().reverse().forEach(node => invoke(node, true));
     invoke(this, true);
     invoke(this, false);
-    if (bubbles) ancestors.forEach(node => invoke(node, false));
-    return event;
+    if (event.bubbles) ancestors.forEach(node => invoke(node, false));
+    return !event.defaultPrevented;
   }
 }
 
@@ -84,10 +95,12 @@ function setting(name, errorAttributes = {}) {
   return { row, field, error };
 }
 
-function fixture({ autoBind = false } = {}) {
+function fixture({ autoBind = false, children = [], fetch } = {}) {
   const document = new Element('document');
   document.readyState = 'loading';
-  const window = {};
+  const location = new URL('https://board.example/kanboard/?controller=Config');
+  const window = { location, fetch };
+  document.baseURI = location.href;
   const page = new Element('div', { 'data-slot': 'settings-page' });
   const form = new Element('form', { 'data-settings-form': '' });
   const bar = new Element('div', { 'data-slot': 'save-bar' });
@@ -97,11 +110,12 @@ function fixture({ autoBind = false } = {}) {
   const second = setting('second');
   state.textContent = 'All changes saved';
   bar.append(state, discard);
-  form.append(first.row, second.row, bar);
+  form.append(first.row, second.row, ...children, bar);
   page.append(form);
   document.append(page);
   let resets = 0;
   form.reset = () => {
+    if (form.dispatch('reset').defaultPrevented) return;
     resets++;
     for (const { field } of [first, second]) {
       field.value = field.defaultValue;
@@ -183,4 +197,115 @@ test('DOMContentLoaded binds the settings page', () => {
   const { bar, first } = fixture({ autoBind: true });
   first.field.dispatch('input');
   assert.equal(bar.hasAttribute('data-dirty'), true);
+});
+
+function secretFixture() {
+  const secret = new Element('div', { 'data-slot': 'secret', 'data-state': 'stored', 'data-value': 'stored-key' });
+  const current = new Element('div', { 'data-part': 'current' });
+  const replace = new Element('button', { 'data-action': 'replace', 'data-value': 'stored-key' });
+  const remove = new Element('button', { 'data-action': 'remove' });
+  const entry = new Element('div', { 'data-part': 'entry', 'data-collapsed': '' });
+  const input = new Element('input', { type: 'password', name: 'api_key', 'data-value': 'stored-key' });
+  const reveal = new Element('button', { 'data-action': 'reveal', 'aria-pressed': 'false' });
+  const removeFlag = new Element('input', { type: 'hidden', name: 'api_key_remove' });
+  input.value = '';
+  removeFlag.value = '0';
+  current.append(replace, remove);
+  entry.append(input, reveal);
+  secret.append(current, entry);
+  return { ...fixture({ children: [secret, removeFlag] }), replace, remove, entry, input, reveal, removeFlag };
+}
+
+test('Replace opens and focuses the secret entry without filling its input', () => {
+  const { replace, entry, input } = secretFixture();
+  replace.dispatch('click');
+  assert.equal(entry.hasAttribute('data-collapsed'), false);
+  assert.equal(input.focused, true);
+  assert.equal(input.value, '');
+});
+
+test('Remove marks the secret for removal on save and makes the form dirty', () => {
+  const { remove, removeFlag, bar, state, discard } = secretFixture();
+  remove.dispatch('click');
+  assert.equal(removeFlag.value, '1');
+  assert.equal(bar.hasAttribute('data-dirty'), true);
+  assert.equal(state.textContent, 'Unsaved changes');
+
+  discard.dispatch('click');
+  assert.equal(removeFlag.value, '0');
+  assert.equal(state.textContent, 'All changes saved');
+});
+
+test('Show toggles password visibility and aria-pressed', () => {
+  const { input, reveal } = secretFixture();
+  reveal.dispatch('click');
+  assert.equal(input.type, 'text');
+  assert.equal(reveal.getAttribute('aria-pressed'), 'true');
+  reveal.dispatch('click');
+  assert.equal(input.type, 'password');
+  assert.equal(reveal.getAttribute('aria-pressed'), 'false');
+});
+
+function testActionFixture(fetch, url = '?controller=Config&action=test') {
+  const slot = new Element('div', { 'data-slot': 'test-action' });
+  const button = new Element('button', { type: 'button', 'data-test-url': url });
+  const output = new Element('output', { role: 'status' });
+  const csrf = new Element('input', { type: 'hidden', name: 'csrf_token' });
+  csrf.value = 'form-token&value';
+  slot.append(button, output);
+  fixture({ children: [csrf, slot], fetch });
+  return { button, output };
+}
+
+test('Test posts the form CSRF token and displays the endpoint result', async () => {
+  const calls = [];
+  const results = [
+    { ok: true, message: 'Connection verified.' },
+    { ok: false, message: 'Connection declined.' },
+  ];
+  const { button, output } = testActionFixture(async (url, options) => {
+    calls.push({ url, options });
+    return Response.json(results[calls.length - 1]);
+  });
+
+  for (const result of results) {
+    button.dispatch('click');
+    await setImmediate();
+    assert.equal(output.getAttribute('data-state'), result.ok ? 'ok' : 'fail');
+    assert.equal(output.textContent, result.message);
+  }
+
+  assert.equal(calls.length, 2);
+  for (const { url, options } of calls) {
+    assert.equal(String(url), 'https://board.example/kanboard/?controller=Config&action=test');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.credentials, 'same-origin');
+    assert.equal(options.redirect, 'error');
+    assert.equal(new URLSearchParams(options.body).get('csrf_token'), 'form-token&value');
+  }
+});
+
+test('Test displays the same fixed failure for non-JSON and network errors', async () => {
+  for (const fetch of [
+    async () => new Response('Private server response'),
+    async () => { throw new Error('Private network error'); },
+  ]) {
+    const { button, output } = testActionFixture(fetch);
+    button.dispatch('click');
+    await setImmediate();
+    assert.equal(output.getAttribute('data-state'), 'fail');
+    assert.equal(output.textContent, 'The test could not be completed.');
+  }
+});
+
+test('Test rejects a different origin before sending the CSRF token', async () => {
+  for (const url of ['https://other.example/test', '//other.example/test']) {
+    let calls = 0;
+    const { button, output } = testActionFixture(async () => { calls++; }, url);
+    button.dispatch('click');
+    await setImmediate();
+    assert.equal(calls, 0);
+    assert.equal(output.getAttribute('data-state'), 'fail');
+    assert.equal(output.textContent, 'The test could not be completed.');
+  }
 });
