@@ -69,6 +69,9 @@ html {
   --chart-3: #199e70;
   --chart-4: #c98500;
   --chart-5: #d55181;
+  --chart-6: #2e9e2e;
+  --chart-7: #8577ee;
+  --chart-8: #17a5c4;
 
   --radius: 8px;
   --radius-lg: var(--radius);
@@ -119,6 +122,9 @@ html.theme-light {
   --chart-3: #1baf7a;
   --chart-4: #eda100;
   --chart-5: #e87ba4;
+  --chart-6: #008300;
+  --chart-7: #6250d6;
+  --chart-8: #0095b3;
 
   --radius: 8px;
   --radius-lg: var(--radius);
@@ -169,6 +175,9 @@ html.preset-shadcn {
   --chart-3: #199e70;
   --chart-4: #c98500;
   --chart-5: #d55181;
+  --chart-6: #2e9e2e;
+  --chart-7: #8577ee;
+  --chart-8: #17a5c4;
 
   --radius: 0.625rem;
   --radius-lg: var(--radius);
@@ -219,6 +228,9 @@ html.preset-shadcn.theme-light {
   --chart-3: #1baf7a;
   --chart-4: #eda100;
   --chart-5: #e87ba4;
+  --chart-6: #008300;
+  --chart-7: #6250d6;
+  --chart-8: #0095b3;
 
   --radius: 0.625rem;
   --radius-lg: var(--radius);

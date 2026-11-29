@@ -14,6 +14,20 @@
 </section>
 
 <section>
+    <h3><?= t('Chart series colours') ?></h3>
+    <ul>
+        <?php for ($series = 1; $series <= 8; $series++): ?>
+            <li>
+                <svg width="16" height="16" aria-hidden="true" focusable="false">
+                    <rect width="16" height="16" fill="var(--chart-<?= $series ?>, currentColor)" />
+                </svg>
+                <code>--chart-<?= $series ?></code>
+            </li>
+        <?php endfor ?>
+    </ul>
+</section>
+
+<section>
     <h3><?= t('Storage capacity') ?></h3>
     <?= $this->kit->usageBar('tank', 3.36, 4, 'TB') ?>
     <?= $this->kit->usageBar('tank/vm', 1.86, 2, 'TB') ?>

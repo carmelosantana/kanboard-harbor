@@ -22,6 +22,27 @@ class CssContractTest extends Base
         $this->assertSame(0, preg_match('/--control-height\s*:/', $this->css('kit.css')), 'kit.css redeclares the control height');
     }
 
+    public function testEveryPaletteDefinesChartTokensOneToEight(): void
+    {
+        $css = preg_replace('~/\*.*?\*/~s', '', $this->css('tokens.css'));
+        preg_match_all('/([^{}]+)\{([^{}]*)\}/', $css, $rules, PREG_SET_ORDER);
+        $palettes = array_filter($rules, static function (array $rule): bool {
+            return preg_match('/(?:^|;)\s*--chart-1\s*:/', $rule[2]) === 1;
+        });
+        $this->assertNotEmpty($palettes, 'Expected at least one chart palette');
+
+        foreach ($palettes as [, $selector, $declarations]) {
+            $selector = trim($selector);
+            foreach (range(1, 8) as $series) {
+                $this->assertMatchesRegularExpression(
+                    '/(?:^|;)\s*--chart-' . $series . '\s*:\s*#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\s*;/i',
+                    $declarations,
+                    "$selector has no hex value for --chart-$series"
+                );
+            }
+        }
+    }
+
     public function testTokensDefineFieldWidthsAndSettingsLayout(): void
     {
         $css = preg_replace('~/\*.*?\*/~s', '', $this->css('tokens.css'));
