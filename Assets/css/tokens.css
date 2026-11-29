@@ -258,6 +258,19 @@ html:root {
   /* Focus ring — border goes to --ring, plus a 3px halo at 50% */
   --ring-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent);
 
+  /* Field widths follow the width table in docs/settings-kit.md. */
+  --field-xs: 8ch;
+  --field-sm: 16ch;
+  --field-md: 32ch;
+  --field-lg: 56ch;
+  --field-full: 100%;
+
+  --settings-measure: 46rem;
+  --settings-wide: 64rem;
+  --settings-label-col: 17rem;
+  --settings-row-gap: var(--space-5, 1.25rem);
+  --settings-section-gap: var(--space-8, 2rem);
+
   --body-background-color: var(--background);
   --header-background-color: var(--background);
   --color-primary: var(--foreground);

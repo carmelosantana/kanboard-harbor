@@ -22,6 +22,40 @@ class CssContractTest extends Base
         $this->assertSame(0, preg_match('/--control-height\s*:/', $this->css('kit.css')), 'kit.css redeclares the control height');
     }
 
+    public function testTokensDefineFieldWidthsAndSettingsLayout(): void
+    {
+        $css = preg_replace('~/\*.*?\*/~s', '', $this->css('tokens.css'));
+        preg_match_all('/(?:^|\})\s*html:root\s*\{([^{}]*)\}/', $css, $roots);
+        $shared = array_values(array_filter($roots[1], static function (string $block): bool {
+            return preg_match('/(?:^|;)\s*--ring-shadow\s*:/', $block) === 1;
+        }));
+        $this->assertCount(1, $shared, 'Expected one shared html:root block with --ring-shadow');
+
+        $expected = [
+            '--field-xs' => '8ch',
+            '--field-sm' => '16ch',
+            '--field-md' => '32ch',
+            '--field-lg' => '56ch',
+            '--field-full' => '100%',
+            '--settings-measure' => '46rem',
+            '--settings-wide' => '64rem',
+            '--settings-label-col' => '17rem',
+            '--settings-row-gap' => 'var(--space-5, 1.25rem)',
+            '--settings-section-gap' => 'var(--space-8, 2rem)',
+        ];
+
+        foreach ($expected as $name => $value) {
+            preg_match_all('/(?:^|(?<=;))\s*' . preg_quote($name, '/') . '\s*:\s*([^;]+);/', $shared[0], $values);
+            $this->assertNotEmpty($values[1], "No $name in shared html:root");
+            $this->assertSame([$value], array_map('trim', $values[1]), "$name in shared html:root");
+        }
+
+        foreach (glob(__DIR__ . '/../Assets/css/kit*.css') as $file) {
+            $css = preg_replace('~/\*.*?\*/~s', '', $this->css(basename($file)));
+            $this->assertDoesNotMatchRegularExpression('/[{;]\s*--field-[\w-]+\s*:/', $css, basename($file));
+        }
+    }
+
     public function testCoreSizesControlsFromTheToken()
     {
         $this->assertMatchesRegularExpression('/height:\s*var\(--control-height,\s*2\.25rem\)/', $this->css('kit.css'));
