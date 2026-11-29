@@ -127,9 +127,9 @@ Show whether the secret is stored, supplied by the environment or unset. A maske
 
 ### `test-action`
 
-An optional test control in the settings form sends a same-origin POST with the form's CSRF token. The plugin's endpoint returns `{"ok": bool, "message": string}`. Harbor displays the message in the output. The request carries the token and uses the endpoint's saved configuration.
+Harbor delegates test clicks from the settings page, including clicks in record forms added after binding. Each test sends a same-origin POST with its enclosing form's CSRF token. The plugin's endpoint uses the saved configuration and returns `{"ok": bool, "message": string}`. Harbor displays the message in the action's output.
 
-While the form has unsaved changes, Harbor keeps Test focusable, marks it unavailable and describes it with `Save to test the new values`. Test is available again after Discard or after saving and loading the settings page.
+While the settings form with the save bar has unsaved changes, Harbor keeps its Test controls focusable, marks them unavailable and describes them with `Save to test the new values`. Those controls are available again after Discard or after saving and loading the settings page. Checks in record forms stay available.
 
 ```php
 <div data-slot="test-action">
@@ -155,7 +155,8 @@ Put a labelled textarea in a full-width list row. State the expected line format
 
 ### `record-list`
 
-Use one `record` per item with a `title`, optional `meta` and an `actions` container. Place an optional `editor` beside the records in the list. Give immediate actions their own forms outside the settings form.
+Use one `record` per item with a `title`, optional `meta` and an `actions` container. Place an optional `editor` beside the records in the list.
+Record actions live in their own forms inside the settings page, never with `data-settings-form`.
 
 ```html
 <div data-slot="record-list">

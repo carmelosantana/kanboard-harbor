@@ -3,6 +3,12 @@
 
   const invalidField = '[aria-invalid="true"]';
   const settingsSection = '[data-slot="settings-section"]';
+  const settingsPage = '[data-slot="settings-page"]';
+  const testAction = '[data-slot="test-action"]';
+  const testButton = 'button[data-test-url]';
+  const boundPages = new WeakSet();
+  const pendingTests = new WeakSet();
+  const testHints = new WeakMap();
   let nextErrorId = 0;
   let nextTestHintId = 0;
 
@@ -69,70 +75,78 @@
     form.addEventListener('reset', () => { removeFlag.value = initialValue; });
   }
 
-  function bindTestAction(form, slot, isDirty) {
-    const button = slot.querySelector('button[data-test-url]');
-    const output = slot.querySelector('output');
-    if (!button || !output) return;
-
-    const hint = document.createElement('span');
-    hint.id = 'kit-settings-test-hint-' + (++nextTestHintId);
-    hint.setAttribute('data-part', 'hint');
-    hint.textContent = 'Save to test the new values';
-    hint.hidden = true;
-    slot.append(hint);
-
-    function updateAvailability(dirty) {
-      if (hint.hidden === !dirty) return;
-      hint.hidden = !dirty;
-      const descriptions = descriptionsFor(button).filter(id => id !== hint.id);
-      if (dirty) {
-        button.setAttribute('aria-disabled', 'true');
-        descriptions.push(hint.id);
-      } else {
-        button.removeAttribute('aria-disabled');
-      }
-      if (descriptions.length) {
-        button.setAttribute('aria-describedby', descriptions.join(' '));
-      } else {
-        button.removeAttribute('aria-describedby');
-      }
+  function updateTestAvailability(button, slot, dirty) {
+    let hint = testHints.get(button);
+    if (!hint) {
+      hint = document.createElement('span');
+      hint.id = 'kit-settings-test-hint-' + (++nextTestHintId);
+      hint.setAttribute('data-part', 'hint');
+      hint.textContent = 'Save to test the new values';
+      hint.hidden = true;
+      slot.append(hint);
+      testHints.set(button, hint);
     }
 
-    let pending = false;
-    button.addEventListener('click', async event => {
-      event.preventDefault();
-      if (isDirty() || button.disabled || pending) return;
-      pending = true;
+    if (hint.hidden === !dirty) return;
+    hint.hidden = !dirty;
+    const descriptions = descriptionsFor(button).filter(id => id !== hint.id);
+    if (dirty) {
+      button.setAttribute('aria-disabled', 'true');
+      descriptions.push(hint.id);
+    } else {
+      button.removeAttribute('aria-disabled');
+    }
+    if (descriptions.length) {
+      button.setAttribute('aria-describedby', descriptions.join(' '));
+    } else {
+      button.removeAttribute('aria-describedby');
+    }
+  }
 
-      try {
-        const endpoint = button.getAttribute('data-test-url');
-        const csrf = form.querySelector('input[type="hidden"][name="csrf_token"]');
-        if (!endpoint || !csrf?.value) throw new Error();
-        const url = new URL(endpoint, document.baseURI);
-        if (url.origin !== window.location.origin || url.protocol !== window.location.protocol) {
-          throw new Error();
-        }
+  async function onTestAction(event) {
+    const page = event.currentTarget;
+    const button = event.target.closest(testButton);
+    if (button?.closest(settingsPage) !== page) return;
 
-        const response = await window.fetch(url, {
-          method: 'POST',
-          credentials: 'same-origin',
-          redirect: 'error',
-          body: new URLSearchParams({ csrf_token: csrf.value }),
-        });
-        const result = await response.json();
-        if (typeof result?.ok !== 'boolean' || typeof result.message !== 'string') throw new Error();
-        output.textContent = result.message;
-        output.setAttribute('data-state', result.ok ? 'ok' : 'fail');
-      } catch {
-        output.textContent = 'The test could not be completed.';
-        output.setAttribute('data-state', 'fail');
-      } finally {
-        pending = false;
+    const slot = button.closest(testAction);
+    const form = button.closest('form');
+    const output = slot?.querySelector('output');
+    if (!form || !output || !page.contains(form) || !page.contains(slot)) return;
+
+    event.preventDefault();
+    const bar = form.matches('form[data-settings-form]') && form.querySelector('[data-slot="save-bar"]');
+    if (bar && bar.hasAttribute('data-dirty')) {
+      updateTestAvailability(button, slot, true);
+      return;
+    }
+    if (button.disabled || pendingTests.has(button)) return;
+    pendingTests.add(button);
+
+    try {
+      const endpoint = button.getAttribute('data-test-url');
+      const csrf = form.querySelector('input[type="hidden"][name="csrf_token"]');
+      if (!endpoint || !csrf?.value) throw new Error();
+      const url = new URL(endpoint, document.baseURI);
+      if (url.origin !== window.location.origin || url.protocol !== window.location.protocol) {
+        throw new Error();
       }
-    });
 
-    updateAvailability(isDirty());
-    return updateAvailability;
+      const response = await window.fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        redirect: 'error',
+        body: new URLSearchParams({ csrf_token: csrf.value }),
+      });
+      const result = await response.json();
+      if (typeof result?.ok !== 'boolean' || typeof result.message !== 'string') throw new Error();
+      output.textContent = result.message;
+      output.setAttribute('data-state', result.ok ? 'ok' : 'fail');
+    } catch {
+      output.textContent = 'The test could not be completed.';
+      output.setAttribute('data-state', 'fail');
+    } finally {
+      pendingTests.delete(button);
+    }
   }
 
   function bindIndex(page) {
@@ -184,14 +198,21 @@
 
     const bar = form.querySelector('[data-slot="save-bar"]');
     const isDirty = () => bar?.hasAttribute('data-dirty') === true;
-    const testActions = Array.from(form.querySelectorAll('[data-slot="test-action"]'),
-      slot => bindTestAction(form, slot, isDirty));
+    function updateTests(dirty) {
+      form.querySelectorAll(testButton).forEach(button => {
+        const slot = button.closest(testAction);
+        if (slot && form.contains(slot)) updateTestAvailability(button, slot, dirty);
+      });
+    }
+
     const state = bar?.querySelector('[data-part="state"]');
+    if (!bar) return;
+    updateTests(isDirty());
     if (!state) return;
 
     function updateState(openInvalidSection = false) {
       const dirty = isDirty();
-      testActions.forEach(updateAvailability => updateAvailability?.(dirty));
+      updateTests(dirty);
       const invalid = form.querySelectorAll(invalidField);
       const count = invalid.length;
       if (count === 1) {
@@ -243,6 +264,10 @@
   }
 
   function bind(root) {
+    if (boundPages.has(root)) return;
+    boundPages.add(root);
+    root.addEventListener('click', onTestAction);
+
     const showSection = bindIndex(root);
     root.querySelectorAll('form[data-settings-form]').forEach(form => bindForm(form, showSection));
   }
@@ -250,7 +275,7 @@
   window.KitSettings = { bind };
 
   function initialize() {
-    document.querySelectorAll('[data-slot="settings-page"]').forEach(bind);
+    document.querySelectorAll(settingsPage).forEach(bind);
   }
 
   if (document.readyState === 'loading') {

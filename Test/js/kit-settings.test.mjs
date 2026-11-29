@@ -47,6 +47,10 @@ class Element {
     return this.matches(selector) ? this : this.parentElement?.closest(selector) ?? null;
   }
 
+  contains(node) {
+    return node === this || (node?.parentElement != null && this.contains(node.parentElement));
+  }
+
   querySelectorAll(selector) {
     return this.children.flatMap(child => [
       ...(child.matches(selector) ? [child] : []),
@@ -72,6 +76,7 @@ class Element {
     const ancestors = [];
     for (let node = this.parentElement; node; node = node.parentElement) ancestors.push(node);
     const invoke = (node, capture) => {
+      Object.defineProperty(event, 'currentTarget', { configurable: true, value: node });
       node.listeners.filter(listener => listener.type === event.type && listener.capture === capture)
         .forEach(listener => listener.handler(event));
     };
@@ -108,7 +113,7 @@ function section(id, title, attributes = {}, ...rows) {
   return { element, heading };
 }
 
-function fixture({ autoBind = false, children = [], fetch, layout, serverError = false } = {}) {
+function fixture({ autoBind = false, children = [], pageChildren = [], fetch, layout, serverError = false } = {}) {
   const document = new Element('document');
   document.createElement = tag => new Element(tag);
   document.readyState = 'loading';
@@ -139,6 +144,7 @@ function fixture({ autoBind = false, children = [], fetch, layout, serverError =
   } else {
     page.append(form);
   }
+  page.append(...pageChildren);
   if (serverError) {
     second.field.setAttribute('aria-invalid', 'true');
     second.error.hidden = false;
@@ -158,7 +164,8 @@ function fixture({ autoBind = false, children = [], fetch, layout, serverError =
   if (autoBind) document.dispatch('DOMContentLoaded');
   else window.KitSettings.bind(page);
 
-  return { page, index, bar, state, discard, first, second, resets: () => resets };
+  const bind = () => window.KitSettings.bind(page);
+  return { page, index, bar, state, discard, first, second, bind, resets: () => resets };
 }
 
 function assertCurrent(page, index, id) {
@@ -355,16 +362,70 @@ test('Discard collapses a replaced secret entry and hides its password', () => {
   assert.equal(reveal.getAttribute('aria-pressed'), 'false');
 });
 
-function testActionFixture(fetch, url = '?controller=Config&action=test') {
+function testAction(url = '?controller=Config&action=test') {
   const slot = new Element('div', { 'data-slot': 'test-action' });
   const button = new Element('button', { type: 'button', 'data-test-url': url, 'aria-describedby': 'test-desc' });
   const description = new Element('span', { id: 'test-desc' });
   const output = new Element('output', { role: 'status' });
-  const csrf = new Element('input', { type: 'hidden', name: 'csrf_token' });
-  csrf.value = 'form-token&value';
   slot.append(button, description, output);
-  return { ...fixture({ children: [csrf, slot], fetch }), slot, button, output };
+  return { slot, button, output };
 }
+
+function csrfField(value) {
+  const csrf = new Element('input', { type: 'hidden', name: 'csrf_token' });
+  csrf.value = value;
+  return csrf;
+}
+
+function testActionFixture(fetch, url, pageChildren) {
+  const action = testAction(url);
+  return { ...fixture({ children: [csrfField('form-token&value'), action.slot], pageChildren, fetch }), ...action };
+}
+
+function recordCheck() {
+  const action = testAction('?controller=Records&action=check');
+  const form = new Element('form');
+  form.append(csrfField('record-token'), action.slot);
+  return { form, ...action };
+}
+
+test('Check in a record form posts its own token and updates its own output, including rows added later', async () => {
+  const record = recordCheck();
+  const addedRecord = recordCheck();
+  const calls = [];
+  const { page, output } = testActionFixture(async (url, options) => {
+    calls.push([url.searchParams.get('action'), options.body.get('csrf_token')]);
+    return Response.json({ ok: true, message: 'Record checked.' });
+  }, undefined, [record.form]);
+  page.append(addedRecord.form);
+
+  for (const action of [record, addedRecord]) {
+    assert.equal(action.button.dispatch('click').defaultPrevented, true);
+    await setImmediate();
+    assert.equal(action.output.textContent, 'Record checked.');
+    assert.equal(action.output.getAttribute('data-state'), 'ok');
+  }
+  assert.deepEqual(calls, [['check', 'record-token'], ['check', 'record-token']]);
+  assert.equal(output.textContent, '');
+});
+
+test('Check stays available in a record form when the settings form is dirty', async () => {
+  const record = recordCheck();
+  let calls = 0;
+  const { first, bar } = testActionFixture(async () => {
+    calls++;
+    return Response.json({ ok: true, message: 'Record checked.' });
+  }, undefined, [record.form]);
+  first.field.dispatch('input');
+  assert.equal(bar.hasAttribute('data-dirty'), true);
+  assert.equal(record.button.hasAttribute('aria-disabled'), false);
+  assert.equal(record.slot.querySelector('[data-part="hint"]'), null);
+
+  record.button.dispatch('click');
+  await setImmediate();
+  assert.equal(calls, 1);
+  assert.equal(record.output.getAttribute('data-state'), 'ok');
+});
 
 test('Test explains why it is unavailable while dirty and leaves the previous result alone', async () => {
   let calls = 0;
@@ -383,11 +444,31 @@ test('Test explains why it is unavailable while dirty and leaves the previous re
   assert.equal(hint.textContent, 'Save to test the new values');
   assert.equal(button.getAttribute('aria-describedby'), 'test-desc ' + hint.id);
 
-  button.dispatch('click');
+  assert.equal(button.dispatch('click').defaultPrevented, true);
   await setImmediate();
   assert.equal(calls, 0);
   assert.equal(output.textContent, 'Connection verified.');
   assert.equal(output.getAttribute('data-state'), 'ok');
+});
+
+test('Binding a page twice installs one click listener and sends one request per click', async () => {
+  let calls = 0;
+  const { page, bind, slot, button } = testActionFixture(async () => {
+    calls++;
+    return Response.json({ ok: true, message: 'Connection verified.' });
+  });
+  bind();
+  assert.equal(page.listeners.filter(listener => listener.type === 'click').length, 1);
+  assert.equal(slot.querySelectorAll('[data-part="hint"]').length, 1);
+
+  button.dispatch('click');
+  button.dispatch('click');
+  await setImmediate();
+  assert.equal(calls, 1);
+
+  button.dispatch('click');
+  await setImmediate();
+  assert.equal(calls, 2);
 });
 
 test('Discard makes Test available again and preserves its original description', async () => {
