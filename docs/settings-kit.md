@@ -129,6 +129,8 @@ Show whether the secret is stored, supplied by the environment or unset. A maske
 
 An optional test control in the settings form sends a same-origin POST with the form's CSRF token. The plugin's endpoint returns `{"ok": bool, "message": string}`. Harbor displays the message in the output. The request carries the token and uses the endpoint's saved configuration.
 
+While the form has unsaved changes, Harbor keeps Test focusable, marks it unavailable and describes it with `Save to test the new values`. Test is available again after Discard or after saving and loading the settings page.
+
 ```php
 <div data-slot="test-action">
     <button type="button" class="btn"

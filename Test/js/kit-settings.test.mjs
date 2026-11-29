@@ -342,16 +342,74 @@ test('Show toggles password visibility and aria-pressed', () => {
   assert.equal(reveal.getAttribute('aria-pressed'), 'false');
 });
 
+test('Discard collapses a replaced secret entry and hides its password', () => {
+  const { replace, entry, input, reveal, discard } = secretFixture();
+  replace.dispatch('click');
+  reveal.dispatch('click');
+  assert.equal(entry.hasAttribute('data-collapsed'), false);
+  assert.equal(input.type, 'text');
+
+  discard.dispatch('click');
+  assert.equal(entry.hasAttribute('data-collapsed'), true);
+  assert.equal(input.type, 'password');
+  assert.equal(reveal.getAttribute('aria-pressed'), 'false');
+});
+
 function testActionFixture(fetch, url = '?controller=Config&action=test') {
   const slot = new Element('div', { 'data-slot': 'test-action' });
-  const button = new Element('button', { type: 'button', 'data-test-url': url });
+  const button = new Element('button', { type: 'button', 'data-test-url': url, 'aria-describedby': 'test-desc' });
+  const description = new Element('span', { id: 'test-desc' });
   const output = new Element('output', { role: 'status' });
   const csrf = new Element('input', { type: 'hidden', name: 'csrf_token' });
   csrf.value = 'form-token&value';
-  slot.append(button, output);
-  fixture({ children: [csrf, slot], fetch });
-  return { button, output };
+  slot.append(button, description, output);
+  return { ...fixture({ children: [csrf, slot], fetch }), slot, button, output };
 }
+
+test('Test explains why it is unavailable while dirty and leaves the previous result alone', async () => {
+  let calls = 0;
+  const { slot, button, output, first, state } = testActionFixture(async () => { calls++; });
+  const hint = slot.querySelector('[data-part="hint"]');
+  assert.equal(hint?.hidden, true);
+  output.textContent = 'Connection verified.';
+  output.setAttribute('data-state', 'ok');
+
+  first.field.dispatch('input');
+  assert.equal(state.textContent, 'Unsaved changes');
+  assert.equal(button.getAttribute('aria-disabled'), 'true');
+  assert.ok(!button.disabled);
+  assert.ok(hint.id);
+  assert.equal(hint.hidden, false);
+  assert.equal(hint.textContent, 'Save to test the new values');
+  assert.equal(button.getAttribute('aria-describedby'), 'test-desc ' + hint.id);
+
+  button.dispatch('click');
+  await setImmediate();
+  assert.equal(calls, 0);
+  assert.equal(output.textContent, 'Connection verified.');
+  assert.equal(output.getAttribute('data-state'), 'ok');
+});
+
+test('Discard makes Test available again and preserves its original description', async () => {
+  let calls = 0;
+  const { slot, button, output, first, discard, state } = testActionFixture(async () => {
+    calls++;
+    return Response.json({ ok: true, message: 'Connection verified.' });
+  });
+  first.field.dispatch('change');
+  assert.equal(button.getAttribute('aria-disabled'), 'true');
+
+  discard.dispatch('click');
+  assert.equal(state.textContent, 'All changes saved');
+  assert.equal(button.hasAttribute('aria-disabled'), false);
+  assert.equal(button.getAttribute('aria-describedby'), 'test-desc');
+  assert.equal(slot.querySelector('[data-part="hint"]').hidden, true);
+
+  button.dispatch('click');
+  await setImmediate();
+  assert.equal(calls, 1);
+  assert.equal(output.textContent, 'Connection verified.');
+});
 
 test('Test posts the form CSRF token and displays the endpoint result', async () => {
   const calls = [];
