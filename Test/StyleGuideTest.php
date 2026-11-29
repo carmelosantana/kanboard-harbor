@@ -159,6 +159,48 @@ class StyleGuideTest extends Base
         (new Runner($this->container))->execute();
     }
 
+    public function testStyleGuideRendersTheSettingsContract(): void
+    {
+        $xpath = $this->renderStyleGuide();
+        $sections = $xpath->query("//section[@id='settings']");
+        $this->assertSame(1, $sections->length);
+        $section = $sections->item(0);
+
+        foreach ([
+            'settings-page', 'settings-intro', 'settings-index', 'settings-section', 'setting',
+            'switch', 'secret', 'test-action', 'list-editor', 'record-list', 'fact-list',
+            'check-list', 'save-bar',
+        ] as $slot) {
+            $this->assertGreaterThan(0, $xpath->query(".//*[@data-slot='$slot']", $section)->length, $slot);
+        }
+        foreach (['split', 'indexed'] as $layout) {
+            $pages = $xpath->query(".//*[@data-slot='settings-page'][@data-layout='$layout']", $section);
+            $this->assertSame(1, $pages->length, $layout);
+            $this->assertSame(1, $xpath->query(".//form[@data-settings-form][.//*[@data-slot='save-bar']]", $pages->item(0))->length, $layout);
+        }
+        $this->assertGreaterThan(0, $xpath->query(".//section[@data-slot='settings-section'][@data-variant='extra']", $section)->length);
+        $confirm = $xpath->query(
+            ".//section[@data-slot='settings-section'][@data-tone='danger']//form[@method='post'][.//button[@type='submit']]",
+            $section
+        );
+        $this->assertSame(1, $confirm->length);
+        parse_str((string) parse_url($confirm->item(0)->getAttribute('action'), PHP_URL_QUERY), $route);
+        $this->assertSame('settings-confirm', $route['sample'] ?? null);
+    }
+
+    public function testSettingsDocumentationListsEveryFieldWidthToken(): void
+    {
+        $path = __DIR__ . '/../docs/settings-kit.md';
+        $this->assertFileExists($path);
+        $doc = file_get_contents($path);
+        foreach (['xs' => '8ch', 'sm' => '16ch', 'md' => '32ch', 'lg' => '56ch', 'full' => '100%'] as $width => $value) {
+            $this->assertMatchesRegularExpression(
+                '/^\|\s*`' . $width . '`\s*\|\s*`--field-' . $width . '`\s*\|\s*`' . $value . '`\s*\|/m',
+                $doc
+            );
+        }
+    }
+
     private function renderStyleGuide(): DOMXPath
     {
         $this->routeStyleGuide();

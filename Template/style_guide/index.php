@@ -12,3 +12,7 @@
 ]) ?>
 <?= $this->render('Harbor:style_guide/navigation', compact('from', 'to')) ?>
 <?= $this->render('Harbor:style_guide/primitives') ?>
+<?= $this->render('Harbor:style_guide/settings', [
+    'saveUrl' => $this->url->href('HarborStyleGuideController', 'show', $route, false, 'settings'),
+    'confirmUrl' => $this->url->href('HarborStyleGuideController', 'show', $route + ['sample' => 'settings-confirm'], false, 'settings'),
+]) ?>

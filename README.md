@@ -62,6 +62,7 @@ The optional `states_from` map supplies the state names Harbor evaluates against
 | `nav` | Collapsible breadcrumbs and date-range pickers. |
 | `media` | Media grids and strips, media cards, the hero, and the pager (CSS only; write the contract markup yourself). |
 | `panes` | Resizable source, list and reader panes with keyboard navigation, responsive layouts, and view preferences. |
+| `settings` | Split and indexed admin settings layouts, field widths, validation, and a shared save bar. |
 
 Request surface assets from `initialize()` with a `kit:modules` listener. Return module names for
 the routes that render those components and an empty array elsewhere. Core controllers have a
@@ -83,6 +84,12 @@ The `media` module has no PHP helpers. Write its markup in your own templates, f
 `stage` with `data-kind="hero"` holding `media-hero-art` and `media-hero-body`, and a `pager`.
 
 Design spec: `docs/specs/2026-11-23-harbor-design-system-design.md` in the suite repository.
+
+### Admin settings
+
+Request `settings` for your settings controller through `kit:modules`. The contract uses Kanboard form
+markup and works with Harbor as an optional dependency. See the [settings markup contract](docs/settings-kit.md)
+and the examples in **Settings → Harbor → Style guide → Settings**.
 
 ### Panes
 
