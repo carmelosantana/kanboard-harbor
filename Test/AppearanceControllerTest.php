@@ -26,13 +26,13 @@ class AppearanceControllerTest extends Base
             $this->assertSame(1, $links->length);
             $this->assertSame($url, $links->item(0)->getAttribute('href'));
 
-            $forms = $xpath->query('//form[@method="post"][select[@name="preset"]]');
+            $forms = $xpath->query('//form[@method="post"][.//select[@name="preset"]]');
             $this->assertSame(1, $forms->length);
             $form = $forms->item(0);
             $this->assertSame($url, $form->getAttribute('action'));
             $this->assertNotSame('', $xpath->evaluate('string(input[@name="csrf_token"]/@value)', $form));
 
-            $options = $xpath->query('select[@name="preset"]/option', $form);
+            $options = $xpath->query('.//select[@name="preset"]/option', $form);
             $labels = [];
             $selected = [];
             foreach ($options as $option) {
@@ -44,6 +44,48 @@ class AppearanceControllerTest extends Base
             }
             $this->assertEquals(['newburgh' => 'Newburgh', 'shadcn' => 'Shadcn', 'retro' => 'Retro <Classic>'], $labels);
             $this->assertSame(['retro'], $selected);
+
+            return true;
+        }));
+
+        (new Runner($this->container))->execute();
+    }
+
+    public function testAdminAppearancePageUsesTheSplitSettingsLayout(): void
+    {
+        $response = $this->prepareRequest('GET');
+        $response->expects($this->once())->method('html')->with($this->callback(function (string $html): bool {
+            $document = \Dom\HTMLDocument::createFromString($html, LIBXML_NOERROR);
+            $pages = $document->querySelectorAll('[data-slot="settings-page"][data-layout="split"]');
+            $this->assertCount(1, $pages, 'Expected one split settings page.');
+            $page = $pages->item(0);
+
+            $forms = $document->querySelectorAll('form[data-settings-form]');
+            $this->assertCount(1, $forms);
+            $form = $forms->item(0);
+            $this->assertTrue($page->contains($form));
+            $bars = $form->querySelectorAll('[data-slot="save-bar"].form-actions');
+            $this->assertCount(1, $bars);
+            $submit = $bars->item(0)->querySelector('button[type="submit"]');
+            $this->assertNotNull($submit);
+            $this->assertSame('Save', trim($submit->textContent));
+
+            $settings = $page->querySelectorAll('[data-slot="setting"]');
+            $this->assertGreaterThan(0, $settings->length);
+            foreach ($settings as $setting) {
+                $description = $setting->querySelector('[data-part="desc"].form-help');
+                $this->assertNotNull($description);
+                $this->assertNotSame('', trim($description->textContent));
+                $this->assertContains($setting->getAttribute('data-width'), ['xs', 'sm', 'md', 'lg', 'full']);
+            }
+
+            foreach ($document->querySelectorAll('label[for]') as $label) {
+                $id = $label->getAttribute('for');
+                $this->assertNotNull($document->getElementById($id), 'Missing control for label targeting ' . $id);
+            }
+            $content = $page->closest('#config-section .sidebar-content');
+            $this->assertNotNull($content);
+            $this->assertCount(0, $content->querySelectorAll('[style]'));
 
             return true;
         }));
