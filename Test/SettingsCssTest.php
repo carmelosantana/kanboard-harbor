@@ -78,6 +78,46 @@ class SettingsCssTest extends TestCase
         $this->assertDeclaration($index, 'overflow-x', 'auto\s*;', $phone[1]);
     }
 
+    public function testCheckedSwitchUsesAMovingThumb(): void
+    {
+        $selector = ':root input[type="checkbox"][data-slot="switch"]:checked::after';
+        $this->assertDeclaration($selector, 'mask', 'none\s*;');
+        $this->assertDeclaration($selector, 'transform', 'translateX\(1rem\)\s*;');
+    }
+
+    public function testSwitchHasAVisibleBorderInForcedColors(): void
+    {
+        $this->assertSame(1, preg_match('~@media\s*\(forced-colors:\s*active\)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}~', $this->css, $forcedColors));
+        $this->assertDeclaration(':root input[type="checkbox"][data-slot="switch"]', 'border', '1px\s+solid\s+CanvasText\s*;', $forcedColors[1]);
+    }
+
+    public function testControlAndListSlotsHaveStyles(): void
+    {
+        $this->assertDeclaration('[data-slot="secret"]', 'display', 'grid\s*;');
+        $this->assertDeclaration('[data-slot="test-action"] > output[data-state="ok"]', 'color', 'var\(--success,');
+        $this->assertDeclaration('[data-slot="list-editor"] textarea', 'font-family', 'var\(--font-mono,\s*monospace\)\s*;');
+        $this->assertDeclaration('[data-slot="record-list"]', 'display', 'grid\s*;');
+        $this->assertDeclaration('[data-slot="fact-list"]', 'display', 'grid\s*;');
+        $this->assertDeclaration('[data-slot="check-list"] > li[data-state="warn"]::before', 'content', '"!"\s*;');
+    }
+
+    public function testSaveBarSticksToTheBottomAndRaisesWhenDirty(): void
+    {
+        $this->assertDeclaration('[data-slot="save-bar"]', 'position', 'sticky\s*;');
+        $this->assertDeclaration('[data-slot="save-bar"]', 'bottom', '0\s*;');
+        $this->assertDeclaration('[data-slot="save-bar"][data-dirty]', 'box-shadow', 'var\(--shadow-lg,');
+    }
+
+    public function testDangerSectionMixesDestructiveTextIntoItsBorder(): void
+    {
+        $this->assertDeclaration('[data-slot="settings-section"][data-tone="danger"]', 'border-color', 'color-mix\([^;]*var\(--destructive-text,');
+    }
+
+    public function testHiddenPartsOverrideSlotDisplay(): void
+    {
+        $this->assertDeclaration('[data-part][hidden]', 'display', 'none\s*!important\s*;');
+    }
+
     private function assertDeclaration(string $selector, string $property, string $valuePattern, ?string $css = null): void
     {
         $this->assertMatchesRegularExpression(
