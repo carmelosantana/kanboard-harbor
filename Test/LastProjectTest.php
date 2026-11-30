@@ -91,6 +91,33 @@ class LastProjectTest extends Base
         $this->assertSame($remembered, (int) $this->container['userMetadataModel']->get(1, self::KEY));
     }
 
+    public function testViewingABoardWithoutTaskCreateAccessKeepsTheLastProject(): void
+    {
+        $remembered = $this->createProject('Remembered project');
+        $viewer = $this->createProject('Viewer-only project');
+        $this->container['projectUserRoleModel']->changeUserRole($viewer, 1, Role::PROJECT_VIEWER);
+        $this->container['userMetadataModel']->save(1, [self::KEY => $remembered]);
+
+        $this->route('BoardViewController', ['project_id' => $viewer]);
+        (new Plugin($this->container))->initialize();
+        $this->assertTrue($this->container['helper']->user->hasProjectAccess('BoardViewController', 'show', $viewer));
+        $this->container['template']->render('layout', [
+            'title' => 'Board', 'content_for_layout' => '<main>Board content</main>',
+        ]);
+
+        $this->route('DashboardController');
+        $layout = $this->container['template']->render('layout', [
+            'title' => 'Dashboard', 'content_for_layout' => '<main>Dashboard content</main>',
+        ]);
+        $document = new DOMDocument();
+        $document->loadHTML($layout, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $dom = new DOMXPath($document);
+        $this->assertSame($remembered, (int) $this->container['userMetadataModel']->get(1, self::KEY));
+        $this->assertSame(1, $dom->query(
+            '//nav[@data-slot="tab-bar"]/a[@data-tab="new" and contains(@href, "controller=PhoneController&action=newTask")]'
+        )->length);
+    }
+
     /** @dataProvider projectStates */
     public function testUsableRequiresAnActiveProjectWithTaskCreateAccess(string $state, bool $usable): void
     {

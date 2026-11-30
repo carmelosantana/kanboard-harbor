@@ -122,13 +122,12 @@ class Plugin extends Base
         $newProjectId = 0;
         if ($projectId > 0
             && $this->helper->user->hasProjectAccess($controller, $this->router->getAction(), $projectId)
-            && $this->projectModel->exists($projectId)) {
+            && $this->projectModel->exists($projectId)
+            && $this->helper->user->hasProjectAccess('TaskCreationController', 'show', $projectId)) {
             if (in_array($controller, ['BoardViewController', 'TaskViewController', 'ProjectOverviewController'], true)) {
                 $lastProject->remember($userId, $projectId);
             }
-            if ($this->helper->user->hasProjectAccess('TaskCreationController', 'show', $projectId)) {
-                $newProjectId = $projectId;
-            }
+            $newProjectId = $projectId;
         }
 
         $lastProjectId = $newProjectId === 0 ? $lastProject->usable($userId) : 0;
