@@ -15,6 +15,7 @@ class AssetContractTest extends Base
     ];
     private const GLOBAL_JS = ['plugins/Harbor/Assets/js/kit.js'];
     private const GLOBAL_GZIP_BUDGET = 20_000;
+    private const PHONE_GZIP_BUDGET = 6_000;
 
     public function testGlobalAssetsAndGzipBudget(): void
     {
@@ -36,8 +37,33 @@ class AssetContractTest extends Base
         $this->assertLessThanOrEqual(self::GLOBAL_GZIP_BUDGET, $bytes);
     }
 
+    public function testPhoneModuleGzipBudget(): void
+    {
+        $bytes = 0;
+        foreach (['Assets/css/kit-phone.css', 'Assets/js/kit-phone.js'] as $path) {
+            $file = dirname(__DIR__) . '/' . $path;
+            $this->assertFileExists($file);
+            $bytes += strlen(gzencode(file_get_contents($file), 9));
+        }
+
+        $this->assertSame(6_000, self::PHONE_GZIP_BUDGET);
+        $this->assertLessThanOrEqual(self::PHONE_GZIP_BUDGET, $bytes);
+    }
+
     /** @dataProvider routes */
     public function testLayoutAssetListeners(string $controller, array $stylesheets, array $scripts, string $plugin = ''): void
+    {
+        $this->assertLayoutAssetListeners($controller, $stylesheets, $scripts, $plugin);
+    }
+
+    /** @dataProvider signedInRoutes */
+    public function testSignedInPagesLoadPhoneOnly(string $controller, array $stylesheets, array $scripts): void
+    {
+        $this->container['userSession']->initialize($this->container['userModel']->getById(1));
+        $this->assertLayoutAssetListeners($controller, $stylesheets, $scripts);
+    }
+
+    private function assertLayoutAssetListeners(string $controller, array $stylesheets, array $scripts, string $plugin = ''): void
     {
         $router = $this->createMock(Router::class);
         $router->method('getController')->willReturn($controller);
@@ -60,7 +86,16 @@ class AssetContractTest extends Base
                 [...self::GLOBAL_CSS, 'plugins/Harbor/Assets/css/kit-board.css'],
                 [...self::GLOBAL_JS, 'plugins/Harbor/Assets/js/kit-board.js'],
             ],
-            'login' => ['AuthController', [...self::GLOBAL_CSS, 'plugins/Harbor/Assets/css/login.css'], self::GLOBAL_JS],
+            'login' => [
+                'AuthController',
+                [...self::GLOBAL_CSS, 'plugins/Harbor/Assets/css/kit-phone.css', 'plugins/Harbor/Assets/css/login.css'],
+                [...self::GLOBAL_JS, 'plugins/Harbor/Assets/js/kit-phone.js'],
+            ],
+            'two-factor' => [
+                'TwoFactorController',
+                [...self::GLOBAL_CSS, 'plugins/Harbor/Assets/css/kit-phone.css', 'plugins/Harbor/Assets/css/login.css'],
+                [...self::GLOBAL_JS, 'plugins/Harbor/Assets/js/kit-phone.js'],
+            ],
             'task' => ['TaskViewController', self::GLOBAL_CSS, self::GLOBAL_JS],
             'config' => [
                 'ConfigController',
@@ -100,6 +135,22 @@ class AssetContractTest extends Base
                     'plugins/Harbor/Assets/js/kit-settings.js',
                 ],
                 'Harbor',
+            ],
+        ];
+    }
+
+    public static function signedInRoutes(): array
+    {
+        return [
+            'task' => [
+                'TaskViewController',
+                [...self::GLOBAL_CSS, 'plugins/Harbor/Assets/css/kit-phone.css'],
+                [...self::GLOBAL_JS, 'plugins/Harbor/Assets/js/kit-phone.js'],
+            ],
+            'board' => [
+                'BoardViewController',
+                [...self::GLOBAL_CSS, 'plugins/Harbor/Assets/css/kit-board.css', 'plugins/Harbor/Assets/css/kit-phone.css'],
+                [...self::GLOBAL_JS, 'plugins/Harbor/Assets/js/kit-board.js', 'plugins/Harbor/Assets/js/kit-phone.js'],
             ],
         ];
     }

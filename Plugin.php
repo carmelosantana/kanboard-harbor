@@ -59,6 +59,9 @@ class Plugin extends Base
             ['HarborStyleGuideController', 'Harbor'] => ['board', 'activity', 'float', 'chat', 'charts', 'ops', 'nav', 'media', 'panes', 'settings'],
             default => [],
         });
+        $this->hook->on('kit:modules', fn (string $controller): array =>
+            $this->userSession->isLogged() || in_array($controller, ['AuthController', 'TwoFactorController'], true) ? ['phone'] : []
+        );
 
         $this->migrateThemePreference();
         // At normal plugin load the session has yet to open.

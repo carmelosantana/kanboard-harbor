@@ -84,6 +84,20 @@ class ModuleLoaderTest extends Base
         $this->assertAssets($hook, ['charts'], ['charts']);
     }
 
+    public function testRegistersPhoneAssetsOnce(): void
+    {
+        $hook = new Hook();
+        $hook->on('kit:modules', static fn (): array => ['phone']);
+        $hook->on('kit:modules', static fn (): array => ['phone']);
+
+        $loader = $this->loader($hook);
+        touch($this->assetDirectory . '/css/kit-phone.css');
+        touch($this->assetDirectory . '/js/kit-phone.js');
+        $loader->register('TaskViewController', null);
+
+        $this->assertAssets($hook, ['phone'], ['phone']);
+    }
+
     public function testSkipsAndLogsUnknownModules(): void
     {
         $hook = new Hook();
