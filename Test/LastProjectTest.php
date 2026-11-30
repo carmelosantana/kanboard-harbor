@@ -202,6 +202,25 @@ class LastProjectTest extends Base
         return ['modal fragment' => [true], 'full page' => [false]];
     }
 
+    public function testPickerSaysSoWhenNoProjectAllowsTaskCreation(): void
+    {
+        $viewer = $this->createProject('Viewer-only project');
+        $this->container['projectUserRoleModel']->changeUserRole($viewer, 1, Role::PROJECT_VIEWER);
+        $this->route('PhoneController', ['action' => 'newTask', 'plugin' => 'Harbor'], true);
+        $response = $this->createMock(Response::class);
+        $this->container['response'] = $response;
+        $response->expects($this->once())->method('html')->with($this->callback(function (string $html): bool {
+            $document = new DOMDocument();
+            $document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING);
+            $dom = new DOMXPath($document);
+            $this->assertSame(0, $dom->query('//ul[@data-part="projects"]')->length);
+            $this->assertSame('No project where you can create tasks.', trim($dom->query('//p[@data-part="empty"]')->item(0)?->textContent ?? ''));
+            return true;
+        }));
+
+        (new PhoneController($this->container))->newTask();
+    }
+
     public function testNewTaskRequiresASignedInUser(): void
     {
         $_SESSION = [];

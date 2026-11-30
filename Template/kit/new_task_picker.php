@@ -1,4 +1,7 @@
 <h2><?= $this->text->e(t('New task in')) ?></h2>
+<?php if (empty($projects)): ?>
+<p data-part="empty"><?= $this->text->e(t('No project where you can create tasks.')) ?></p>
+<?php else: ?>
 <ul data-part="projects">
     <?php foreach ($projects as $id => $label): ?>
         <li>
@@ -8,3 +11,4 @@
         </li>
     <?php endforeach ?>
 </ul>
+<?php endif ?>
