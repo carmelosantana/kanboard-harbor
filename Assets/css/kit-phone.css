@@ -1,1 +1,70 @@
 /* Harbor phone kit */
+
+[data-slot="tab-bar"] {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  [data-slot="tab-bar"],
+  body:has([data-slot="tab-bar"]) {
+    --tab-bar-h: max(44px, 3.5rem);
+  }
+
+  [data-slot="tab-bar"] {
+    position: fixed;
+    z-index: 20;
+    inset-inline: 0;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    box-sizing: border-box;
+    min-height: calc(var(--tab-bar-h, 3.5rem) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--background, Canvas);
+    box-shadow: inset 0 1px var(--border, currentColor);
+  }
+
+  body:has([data-slot="tab-bar"]) {
+    padding-bottom: calc(var(--tab-bar-h, 3.5rem) + env(safe-area-inset-bottom, 0px));
+  }
+
+  [data-slot="tab"] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1, .25rem);
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 .125rem;
+    border: 0;
+    background: transparent;
+    color: var(--muted-foreground, CanvasText);
+    font-size: .75rem;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  [data-slot="tab"][aria-current="page"] {
+    color: var(--primary, LinkText);
+  }
+
+  /* Kit.popup provides the dialog styling. Override its viewport placement. */
+  [data-slot="phone-sheet"] {
+    inset-block-start: auto;
+    inset-block-end: 0;
+    inset-inline: 0;
+    width: auto;
+    max-width: none;
+    max-height: 80dvh;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    overflow-y: auto;
+  }
+
+  [data-slot="phone-sheet"][hidden] {
+    display: none;
+  }
+}

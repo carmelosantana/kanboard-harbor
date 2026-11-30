@@ -1,0 +1,103 @@
+<?php
+
+use PHPUnit\Framework\TestCase;
+
+class PhoneCssTest extends TestCase
+{
+    private const PHONE_QUERY = '~@media\s*\(max-width:\s*640px\)\s*\{((?:[^{}]|\{[^{}]*\})*)\}~';
+    private const BOTTOM_INSET = 'env\(safe-area-inset-bottom,\s*0px\)';
+
+    private string $css;
+
+    protected function setUp(): void
+    {
+        $css = file_get_contents(__DIR__ . '/../Assets/css/kit-phone.css');
+        $this->css = preg_replace('~/\*.*?\*/~s', '', $css);
+    }
+
+    public function testTabBarIsHiddenOutsideThePhoneQuery(): void
+    {
+        $desktop = preg_replace(self::PHONE_QUERY, '', $this->css);
+        $this->assertRule('[data-slot="tab-bar"]', 'display:\s*none', $desktop);
+        $this->assertDoesNotMatchRegularExpression(
+            $this->rulePattern('[data-slot="tab-bar"]', 'display:(?!\s*none\s*;)[^;]+'),
+            $desktop
+        );
+    }
+
+    public function testPhoneTabBarIsFixedAndRespectsTheBottomInset(): void
+    {
+        $phone = $this->phoneRules();
+        foreach ([
+            'position:\s*fixed',
+            'inset-inline:\s*0',
+            'bottom:\s*0',
+            'display:\s*grid',
+            'grid-template-columns:\s*repeat\(5,\s*1fr\)',
+            'padding-bottom:\s*' . self::BOTTOM_INSET,
+            '--tab-bar-h:\s*[^;]+',
+        ] as $declaration) {
+            $this->assertRule('[data-slot="tab-bar"]', $declaration, $phone);
+        }
+    }
+
+    public function testPhoneTabsHaveTouchTargetsAndAnActiveColour(): void
+    {
+        $phone = $this->phoneRules();
+        $this->assertRule('[data-slot="tab"]', 'min-height:\s*44px', $phone);
+        $this->assertRule('[data-slot="tab"][aria-current="page"]', 'color:\s*var\(--primary,\s*[^;]+\)', $phone);
+    }
+
+    public function testBodyPaddingReservesTheTabBarAndBottomInset(): void
+    {
+        $this->assertRule(
+            'body:has([data-slot="tab-bar"])',
+            'padding-bottom:\s*calc\(var\(--tab-bar-h,\s*3\.5rem\)\s*\+\s*' . self::BOTTOM_INSET . '\)',
+            $this->phoneRules()
+        );
+    }
+
+    public function testPhoneSheetIsBottomAnchoredAndScrollable(): void
+    {
+        $phone = $this->phoneRules();
+        foreach ([
+            'inset-block-end:\s*0',
+            'inset-inline:\s*0',
+            'padding-bottom:\s*' . self::BOTTOM_INSET,
+            'max-height:\s*80dvh',
+            'overflow-y:\s*auto',
+        ] as $declaration) {
+            $this->assertRule('[data-slot="phone-sheet"]', $declaration, $phone);
+        }
+        $this->assertRule('[data-slot="phone-sheet"][hidden]', 'display:\s*none', $phone);
+    }
+
+    public function testPhoneRulesUseTokensForColours(): void
+    {
+        preg_match_all('~\{([^{}]*)\}~', $this->css, $rules);
+        $this->assertDoesNotMatchRegularExpression('~#[0-9a-f]{3,8}\b|\brgba?\(~i', implode("\n", $rules[1]));
+    }
+
+    private function phoneRules(): string
+    {
+        preg_match_all(self::PHONE_QUERY, $this->css, $matches);
+        $this->assertNotEmpty($matches[1], 'Expected @media (max-width: 640px) rules');
+
+        return implode("\n", $matches[1]);
+    }
+
+    private function assertRule(string $selector, string $declaration, string $css): void
+    {
+        $this->assertMatchesRegularExpression(
+            $this->rulePattern($selector, $declaration),
+            $css,
+            "Expected $declaration in $selector"
+        );
+    }
+
+    private function rulePattern(string $selector, string $declaration): string
+    {
+        return '~(?:^|[{},])\s*' . preg_quote($selector, '~') . '\s*(?:,[^{}]*)?\{'
+            . '(?:[^{}]*;)?\s*' . $declaration . '\s*;~';
+    }
+}
