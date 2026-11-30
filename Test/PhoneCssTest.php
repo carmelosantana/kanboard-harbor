@@ -181,24 +181,59 @@ class PhoneCssTest extends TestCase
         $this->assertRule("$scope #modal-box :is(input, select, textarea)", 'font-size:\s*max\(16px,\s*1rem\)', $phone);
     }
 
-    public function testSignInAndTwoFactorFillTheSafePhoneViewport(): void
+    public function testSignInAndTwoFactorKeepCardGuttersInsideTheSafeArea(): void
     {
         $phone = $this->phoneRules();
         $stage = 'div.harbor-auth.stage';
-        $this->assertRule($stage, 'min-height:\s*100dvh', $phone);
+        $gutter = 'var\(--space-3,\s*\.75rem\)';
         $this->assertRule(
             $stage,
-            'padding:\s*env\(safe-area-inset-top,\s*0px\)\s+env\(safe-area-inset-right,\s*0px\)'
-                . '\s+' . self::BOTTOM_INSET . '\s+env\(safe-area-inset-left,\s*0px\)',
+            'padding:\s*env\(safe-area-inset-top,\s*0px\)'
+                . '\s+calc\(' . $gutter . '\s*\+\s*env\(safe-area-inset-right,\s*0px\)\)'
+                . '\s+' . self::BOTTOM_INSET
+                . '\s+calc\(' . $gutter . '\s*\+\s*env\(safe-area-inset-left,\s*0px\)\)',
             $phone
         );
         $this->assertRule('.harbor-auth > .float.form-login', 'width:\s*100%', $phone);
         $this->assertRule('.harbor-auth > .float.form-login', 'max-width:\s*none', $phone);
-        $this->assertRule(':root .harbor-auth :is(input, button, .btn)', 'min-height:\s*44px', $phone);
-        $this->assertRule('.harbor-auth .form-login input', 'font-size:\s*max\(16px,\s*1rem\)', $phone);
 
         $desktop = preg_replace(self::PHONE_QUERY, '', $this->css);
         $this->assertDoesNotMatchRegularExpression('~\.harbor-auth\b~', $desktop);
+    }
+
+    public function testPhoneAuthStageUsesTheSharedHeightAndNeedsNoBodyReset(): void
+    {
+        $phone = $this->phoneRules();
+        $this->assertDoesNotMatchRegularExpression($this->rulePattern('div.harbor-auth.stage', 'min-height:\s*[^;]+'), $phone);
+        $this->assertDoesNotMatchRegularExpression($this->rulePattern('body:has(> .harbor-auth)', 'padding-bottom:\s*[^;]+'), $phone);
+    }
+
+    public function testPhoneAuthControlHeightExcludesCheckboxesAndRadios(): void
+    {
+        $phone = $this->phoneRules();
+        $this->assertRule(':root .harbor-auth :is(input:not([type="checkbox"], [type="radio"]), button, .btn)', 'min-height:\s*44px', $phone);
+        $this->assertDoesNotMatchRegularExpression($this->rulePattern(':root .harbor-auth :is(input, button, .btn)', 'min-height:\s*44px'), $phone);
+    }
+
+    public function testPhoneAuthInputFontSizeOverridesTheKitDefault(): void
+    {
+        $this->assertRule(':root .harbor-auth .form-login input', 'font-size:\s*max\(16px,\s*1rem\)', $this->phoneRules());
+    }
+
+    public function testPhoneAuthCheckboxLabelHasATouchTarget(): void
+    {
+        $phone = $this->phoneRules();
+        foreach (['display:\s*flex', 'align-items:\s*center', 'min-height:\s*44px'] as $declaration) {
+            $this->assertRule(':root .harbor-auth label:has(> input[type="checkbox"])', $declaration, $phone);
+        }
+    }
+
+    public function testPhoneAuthLinksHaveTouchTargets(): void
+    {
+        $phone = $this->phoneRules();
+        foreach (['display:\s*inline-flex', 'align-items:\s*center', 'min-height:\s*44px'] as $declaration) {
+            $this->assertRule('.harbor-auth :is(.reset-password, .form-actions) a', $declaration, $phone);
+        }
     }
 
     private function assertTouchTarget(string $selector, string $css): void

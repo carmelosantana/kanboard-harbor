@@ -241,15 +241,12 @@
     font-size: max(16px, 1rem);
   }
 
-  body:has(> .harbor-auth) {
-    padding-bottom: 0;
-  }
-
   div.harbor-auth.stage {
     grid-template-columns: minmax(0, 1fr);
-    min-height: 100dvh;
-    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
-      env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    padding: env(safe-area-inset-top, 0px)
+      calc(var(--space-3, .75rem) + env(safe-area-inset-right, 0px))
+      env(safe-area-inset-bottom, 0px)
+      calc(var(--space-3, .75rem) + env(safe-area-inset-left, 0px));
   }
 
   .harbor-auth > .float.form-login {
@@ -257,11 +254,23 @@
     max-width: none;
   }
 
-  :root .harbor-auth :is(input, button, .btn) {
+  :root .harbor-auth :is(input:not([type="checkbox"], [type="radio"]), button, .btn) {
     min-height: 44px;
   }
 
-  .harbor-auth .form-login input {
+  :root .harbor-auth .form-login input {
     font-size: max(16px, 1rem);
+  }
+
+  :root .harbor-auth label:has(> input[type="checkbox"]) {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .harbor-auth :is(.reset-password, .form-actions) a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }
