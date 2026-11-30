@@ -113,21 +113,32 @@ class Plugin extends Base
         };
         $userId = $this->userSession->getId();
         $projectId = $this->request->getIntegerParam('project_id');
-        $lastProject = new LastProject($this->container);
-        if ($projectId > 0 && in_array($controller, [
-            'BoardViewController', 'TaskViewController', 'ProjectOverviewController',
-        ], true)) {
-            $lastProject->remember($userId, $projectId);
+        $taskId = $this->request->getIntegerParam('task_id');
+        if ($projectId === 0 && $taskId > 0) {
+            $projectId = $this->taskFinderModel->getProjectId($taskId);
         }
 
-        $lastProjectId = $projectId === 0 ? $lastProject->usable($userId) : 0;
+        $lastProject = new LastProject($this->container);
+        $newProjectId = 0;
+        if ($projectId > 0
+            && $this->helper->user->hasProjectAccess($controller, $this->router->getAction(), $projectId)
+            && $this->projectModel->exists($projectId)) {
+            if (in_array($controller, ['BoardViewController', 'TaskViewController', 'ProjectOverviewController'], true)) {
+                $lastProject->remember($userId, $projectId);
+            }
+            if ($this->helper->user->hasProjectAccess('TaskCreationController', 'show', $projectId)) {
+                $newProjectId = $projectId;
+            }
+        }
+
+        $lastProjectId = $newProjectId === 0 ? $lastProject->usable($userId) : 0;
         return [
             'signedIn' => true,
             'active' => $active,
-            'projectId' => $projectId,
+            'projectId' => $newProjectId,
             'lastProjectId' => $lastProjectId,
-            'projects' => $projectId === 0 && $lastProjectId === 0
-                ? $this->projectUserRoleModel->getActiveProjectsByUser($userId)
+            'projects' => $newProjectId === 0 && $lastProjectId === 0
+                ? $lastProject->taskCreationProjects($userId)
                 : [],
             'apps' => PhoneTabs::fromHook($this->hook, $this->logger)->all(),
         ];

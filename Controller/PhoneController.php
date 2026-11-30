@@ -16,15 +16,17 @@ class PhoneController extends BaseController
         }
 
         $userId = $this->userSession->getId();
-        $projectId = (new LastProject($this->container))->usable($userId);
+        $lastProject = new LastProject($this->container);
+        $projectId = $lastProject->usable($userId);
         if ($projectId > 0) {
             $this->request->setParams(['project_id' => $projectId]);
             (new TaskCreationController($this->container))->show();
             return;
         }
 
-        $this->response->html($this->template->render('Harbor:kit/new_task_picker', [
-            'projects' => $this->projectUserRoleModel->getActiveProjectsByUser($userId),
+        $this->response->html($this->helper->layout->app('Harbor:kit/new_task_picker', [
+            'title' => t('New task in'),
+            'projects' => $lastProject->taskCreationProjects($userId),
         ]));
     }
 }

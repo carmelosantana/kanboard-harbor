@@ -36,4 +36,14 @@ final class LastProject extends Base
 
         return $projectId;
     }
+
+    /** @return array<int, string> */
+    public function taskCreationProjects(int $userId): array
+    {
+        return array_filter(
+            $this->projectUserRoleModel->getActiveProjectsByUser($userId),
+            fn (int $projectId): bool => $this->helper->user->hasProjectAccess('TaskCreationController', 'show', $projectId),
+            ARRAY_FILTER_USE_KEY
+        );
+    }
 }

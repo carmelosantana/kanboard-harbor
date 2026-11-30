@@ -65,6 +65,38 @@ class TabBarTemplateTest extends Base
         $this->assertTarget($this->newLink($dom), 'TaskCreationController', 'show', ['project_id' => (string) $current]);
     }
 
+    public function testNewUsesTheProjectFromTheTaskIdOnTaskPages(): void
+    {
+        $project = $this->createProject('Task project');
+        $task = $this->container['taskCreationModel']->create(['title' => 'Current task', 'project_id' => $project]);
+        $dom = $this->render('TaskViewController', taskId: $task);
+
+        $this->assertTarget($this->newLink($dom), 'TaskCreationController', 'show', ['project_id' => (string) $project]);
+    }
+
+    public function testNewFallsBackToTheRememberedProjectOnAForbiddenBoard(): void
+    {
+        $forbidden = $this->container['projectModel']->create(['name' => 'Forbidden project']);
+        $remembered = $this->createProject('Remembered project');
+        $this->container['userMetadataModel']->save(1, ['harbor_last_project' => $remembered]);
+        $dom = $this->render('BoardViewController', $forbidden);
+
+        $this->assertTarget($this->newLink($dom), 'PhoneController', 'newTask', ['plugin' => 'Harbor']);
+    }
+
+    public function testNewOffersThePickerOnAViewerOnlyProject(): void
+    {
+        $viewer = $this->createProject('Viewer-only project', Role::PROJECT_VIEWER);
+        $available = $this->createProject('Available project');
+        $dom = $this->render('BoardViewController', $viewer);
+
+        $this->assertSame(1, $dom->query(self::TABS . '[@data-tab="new"][self::button]'
+            . '[@aria-controls="harbor-phone-new"]')->length);
+        $links = $dom->query(self::NEW_SHEET . '/ul[@data-part="projects"]/li/a');
+        $this->assertSame(1, $links->length);
+        $this->assertTarget($links->item(0), 'TaskCreationController', 'show', ['project_id' => (string) $available]);
+    }
+
     public function testNewUsesARecheckingModalRouteWithoutProjectContext(): void
     {
         $id = $this->createProject('Remembered project');
@@ -80,6 +112,7 @@ class TabBarTemplateTest extends Base
     public function testNewOffersTheProjectPickerWhenTheRememberedProjectIsUnusable(string $state): void
     {
         $available = $this->createProject('Available <project>');
+        $this->createProject('Viewer-only project', Role::PROJECT_VIEWER);
         $this->container['projectModel']->disable($this->createProject('Another disabled project'));
         if ($state !== 'unset') {
             $stale = $this->createProject('Previously visited');
@@ -139,6 +172,9 @@ class TabBarTemplateTest extends Base
         $this->container['hook']->on('harbor:phone:tabs', static fn () => [
             'id' => 'chat', 'label' => '<b>Chat</b>', 'icon' => 'comments', 'url' => '?controller=X', 'order' => 5,
         ]);
+        $this->container['hook']->on('harbor:phone:tabs', static fn () => [
+            'id' => 'encoded', 'label' => 'Encoded route', 'icon' => 'link', 'url' => '/&#47;evil', 'order' => 10,
+        ]);
         $dom = $this->render();
 
         $this->assertCoreTabs($dom);
@@ -148,6 +184,9 @@ class TabBarTemplateTest extends Base
         $this->assertSame('<b>Chat</b>', trim($links->item(0)->textContent));
         $this->assertSame(0, $dom->query('.//b', $links->item(0))->length);
         $this->assertSame(1, $dom->query('.//i[contains(concat(" ", @class, " "), " fa-comments ")]', $links->item(0))->length);
+        $encoded = $dom->query(self::ME_SHEET . '/ul[@data-part="apps"]/li/a[normalize-space(.)="Encoded route"]');
+        $this->assertSame(1, $encoded->length);
+        $this->assertSame('/&#47;evil', $encoded->item(0)->getAttribute('href'));
     }
 
     public function testCoreViewportIsPreserved(): void
@@ -194,25 +233,31 @@ class TabBarTemplateTest extends Base
         return $query;
     }
 
-    private function createProject(string $name): int
+    private function createProject(string $name, string $role = Role::PROJECT_MEMBER): int
     {
         $id = $this->container['projectModel']->create(['name' => $name]);
-        $this->container['projectUserRoleModel']->addUser($id, 1, Role::PROJECT_MEMBER);
+        $this->container['projectUserRoleModel']->addUser($id, 1, $role);
         return $id;
     }
 
     private function render(
         string $controller = 'DashboardController',
         int $projectId = 0,
-        bool $noLayout = false
+        bool $noLayout = false,
+        int $taskId = 0
     ): DOMXPath {
         $user = $this->container['userModel']->getById(1);
         $user['role'] = Role::APP_USER;
         $this->container['userSession']->initialize($user);
         unset($this->container['request']);
-        $this->container['request'] = new Request($this->container, ['PHP_SELF' => '/index.php'], [
-            'controller' => $controller, 'project_id' => $projectId,
-        ]);
+        $params = ['controller' => $controller];
+        if ($projectId > 0) {
+            $params['project_id'] = $projectId;
+        }
+        if ($taskId > 0) {
+            $params['task_id'] = $taskId;
+        }
+        $this->container['request'] = new Request($this->container, ['PHP_SELF' => '/index.php'], $params);
         $this->container['router']->dispatch();
         (new Plugin($this->container))->initialize();
 

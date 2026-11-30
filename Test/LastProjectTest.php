@@ -2,6 +2,7 @@
 
 require_once 'tests/units/Base.php';
 
+use Kanboard\Controller\AppController;
 use Kanboard\Core\Controller\AccessForbiddenException;
 use Kanboard\Core\Http\Request;
 use Kanboard\Core\Http\Response;
@@ -45,7 +46,12 @@ class LastProjectTest extends Base
     public function testTabBarRemembersProjectsOnlyOnTheSpecifiedRoutes(string $controller, bool $records): void
     {
         $projectId = $this->createProject('Visited project');
-        $this->route($controller, ['project_id' => $projectId]);
+        $params = $controller === 'TaskViewController'
+            ? ['task_id' => $this->container['taskCreationModel']->create([
+                'title' => 'Visited task', 'project_id' => $projectId,
+            ])]
+            : ['project_id' => $projectId];
+        $this->route($controller, $params);
         (new Plugin($this->container))->initialize();
         $this->container['template']->render('layout', [
             'title' => 'Page', 'content_for_layout' => '<main>Page content</main>',
@@ -63,6 +69,26 @@ class LastProjectTest extends Base
             ['DashboardController', false],
             ['SearchController', false],
         ];
+    }
+
+    public function testForbiddenProjectPageKeepsTheLastProject(): void
+    {
+        $remembered = $this->createProject('Remembered project');
+        $forbidden = $this->container['projectModel']->create(['name' => 'Forbidden project']);
+        $this->container['userMetadataModel']->save(1, [self::KEY => $remembered]);
+        $this->route('BoardViewController', ['project_id' => $forbidden]);
+        (new Plugin($this->container))->initialize();
+
+        $this->assertFalse($this->container['helper']->user->hasProjectAccess('BoardViewController', 'show', $forbidden));
+        $response = $this->createMock(Response::class);
+        $this->container['response'] = $response;
+        $response->expects($this->once())->method('html')->with(
+            $this->stringContains('data-slot="tab-bar"'),
+            403
+        );
+        (new AppController($this->container))->accessForbidden();
+
+        $this->assertSame($remembered, (int) $this->container['userMetadataModel']->get(1, self::KEY));
     }
 
     /** @dataProvider projectStates */
@@ -104,10 +130,13 @@ class LastProjectTest extends Base
         (new PhoneController($this->container))->newTask();
     }
 
-    public function testNewTaskRendersThePickerWhenAccessWasRevokedAfterPageRender(): void
+    /** @dataProvider pickerRequests */
+    public function testNewTaskRendersThePickerWhenAccessWasRevokedAfterPageRender(bool $ajax): void
     {
         $stale = $this->createProject('Remembered project');
         $available = $this->createProject('Available project');
+        $viewer = $this->createProject('Viewer-only project');
+        $this->container['projectUserRoleModel']->changeUserRole($viewer, 1, Role::PROJECT_VIEWER);
         $this->container['userMetadataModel']->save(1, [self::KEY => $stale]);
         $this->route('DashboardController');
         (new Plugin($this->container))->initialize();
@@ -119,20 +148,31 @@ class LastProjectTest extends Base
         $this->container['projectUserRoleModel']->removeUser($stale, 1);
         // Core's authorization caches are scoped to the HTTP request.
         $this->container['memoryCache']->flush();
-        $this->route('PhoneController', ['action' => 'newTask', 'plugin' => 'Harbor']);
+        $this->route('PhoneController', ['action' => 'newTask', 'plugin' => 'Harbor'], $ajax);
         $response = $this->createMock(Response::class);
         $this->container['response'] = $response;
-        $response->expects($this->once())->method('html')->with($this->callback(function (string $html) use ($available): bool {
-            $this->assertStringContainsString('<h2>New task in</h2>', $html);
-            $this->assertStringContainsString('Available project', $html);
-            $this->assertStringContainsString('controller=TaskCreationController&amp;action=show&amp;project_id=' . $available, $html);
-            $this->assertStringNotContainsString('Remembered project', $html);
-            $this->assertStringNotContainsString('<form', $html);
+        $response->expects($this->once())->method('html')->with($this->callback(function (string $html) use ($available, $ajax): bool {
+            $document = new DOMDocument();
+            $document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING);
+            $dom = new DOMXPath($document);
+            $this->assertSame($ajax ? 0 : 1, $dom->query('//meta[@name="viewport"]')->length);
+            $content = $ajax ? '/html/body' : '//section[@class="page"]';
+            $this->assertSame(1, $dom->query($content . '/h2[.="New task in"]')->length);
+            $links = $dom->query($content . '/ul[@data-part="projects"]/li/a');
+            $this->assertSame(1, $links->length);
+            $this->assertSame('Available project', trim($links->item(0)->textContent));
+            $this->assertStringContainsString('controller=TaskCreationController&action=show&project_id=' . $available, $links->item(0)->getAttribute('href'));
+            $this->assertSame(0, $dom->query('//form[contains(@action, "controller=TaskCreationController")]')->length);
             return true;
         }));
 
         (new PhoneController($this->container))->newTask();
         $this->assertSame($stale, (int) $this->container['userMetadataModel']->get(1, self::KEY));
+    }
+
+    public static function pickerRequests(): array
+    {
+        return ['modal fragment' => [true], 'full page' => [false]];
     }
 
     public function testNewTaskRequiresASignedInUser(): void
@@ -149,12 +189,16 @@ class LastProjectTest extends Base
         return $id;
     }
 
-    private function route(string $controller, array $params = []): void
+    private function route(string $controller, array $params = [], bool $ajax = false): void
     {
+        $server = ['PHP_SELF' => '/index.php', 'REQUEST_METHOD' => 'GET'];
+        if ($ajax) {
+            $server['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
+        }
         unset($this->container['request']);
         $this->container['request'] = new Request(
             $this->container,
-            ['PHP_SELF' => '/index.php', 'REQUEST_METHOD' => 'GET'],
+            $server,
             ['controller' => $controller] + $params
         );
         $this->container['router']->dispatch();
