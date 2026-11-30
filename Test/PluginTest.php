@@ -22,7 +22,7 @@ class PluginTest extends Base
     public function testPluginVersionValue()
     {
         $plugin = new Plugin($this->container);
-        $this->assertSame('2.3.0', $plugin->getPluginVersion());
+        $this->assertSame('2.4.0', $plugin->getPluginVersion());
     }
 
     public function testPluginNameValue()
