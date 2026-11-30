@@ -266,6 +266,7 @@
   function bind(root) {
     if (boundPages.has(root)) return;
     boundPages.add(root);
+    root.setAttribute('data-bound', '');
     root.addEventListener('click', onTestAction);
 
     const showSection = bindIndex(root);

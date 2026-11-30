@@ -118,6 +118,28 @@ class SettingsCssTest extends TestCase
         $this->assertDeclaration('[data-part][hidden]', 'display', 'none\s*!important\s*;');
     }
 
+    public function testIntroColumnShrinksAndCodeBlocksScroll(): void
+    {
+        // A long code line in the intro (Foreman's cron line) must not widen the page on phones.
+        $this->assertDeclaration('[data-slot="settings-intro"]', 'grid-template-columns', 'minmax\(0,\s*1fr\)\s*;');
+        $this->assertDeclaration('[data-slot="settings-intro"] > pre', 'overflow-x', 'auto\s*;');
+    }
+
+    public function testStoredSecretEntryCollapsesOnlyOnceTheKitIsBound(): void
+    {
+        // Without kit-settings.js the entry stays visible, so a stored key can still be replaced.
+        $this->assertDeclaration(
+            '[data-slot="settings-page"][data-bound] [data-slot="secret"][data-state="stored"] > [data-part="entry"][data-collapsed]',
+            'display',
+            'none\s*;'
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            '~(?:^|[{}])\s*\[data-slot="secret"\]\[data-state="stored"\]\s*>\s*\[data-part="entry"\]\[data-collapsed\]\s*\{~',
+            $this->css,
+            'The collapse rule must not apply before the kit marks the page ready'
+        );
+    }
+
     private function assertDeclaration(string $selector, string $property, string $valuePattern, ?string $css = null): void
     {
         $this->assertMatchesRegularExpression(

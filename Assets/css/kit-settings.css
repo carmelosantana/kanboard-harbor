@@ -10,12 +10,14 @@
 
 [data-slot="settings-intro"] {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2, .5rem);
   margin: 0 0 var(--settings-section-gap, var(--space-8, 2rem));
   color: var(--muted-foreground, #555);
 }
 
 [data-slot="settings-intro"] > p { margin: 0; max-width: 62ch; }
+[data-slot="settings-intro"] > pre { margin: 0; max-width: 100%; overflow-x: auto; }
 [data-slot="settings-intro"] > [data-part="pills"] { display: flex; flex-wrap: wrap; gap: var(--space-2, .5rem); }
 
 /* Sections */
@@ -264,7 +266,8 @@
 
 [data-slot="secret"] > [data-part="entry"] > input { flex: 1 1 auto; width: auto !important; min-width: 0; }
 
-[data-slot="secret"][data-state="stored"] > [data-part="entry"][data-collapsed] { display: none; }
+/* Collapse only once kit-settings.js has bound the page; without JS the entry stays usable. */
+[data-slot="settings-page"][data-bound] [data-slot="secret"][data-state="stored"] > [data-part="entry"][data-collapsed] { display: none; }
 
 /* Small secondary buttons used inside rows. */
 :root :where([data-slot="settings-page"]) .btn[data-size="sm"] {

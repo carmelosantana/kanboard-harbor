@@ -298,6 +298,7 @@ test('split layout leaves the index empty and sections visible', () => {
   invalidate(second.field, 'Enter a valid number.');
   assert.equal(index.children.length, 0);
   assert.equal(page.hasAttribute('data-ready'), false);
+  assert.equal(page.hasAttribute('data-bound'), true, 'every bound page is marked so CSS can collapse stored secrets');
   assert.equal(page.querySelectorAll('[data-current]').length, 0);
   assert.equal(bar.hidden, false);
 });
