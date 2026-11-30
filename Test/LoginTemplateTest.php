@@ -59,6 +59,67 @@ class LoginTemplateTest extends Base
         $this->assertStringContainsString('action=logout', $html);
     }
 
+    public function testPhoneKitLeavesSignInMarkupUnchanged(): void
+    {
+        $this->container['userSession']->initialize(['id' => 1]);
+        $forms = [
+            'auth/index' => [
+                '?controller=AuthController&action=check',
+                [
+                    ['csrf_token', null],
+                    ['username', 'username'],
+                    ['password', 'current-password'],
+                    ['captcha', null],
+                    ['remember_me', null],
+                ],
+                ['values' => [], 'errors' => [], 'captcha' => true],
+            ],
+            'twofactor/check' => [
+                '?controller=TwoFactorController&action=check&user_id=1',
+                [
+                    ['csrf_token', null],
+                    ['code', 'one-time-code'],
+                    [null, 'one-time-code'],
+                    [null, 'off'],
+                    [null, 'off'],
+                    [null, 'off'],
+                    [null, 'off'],
+                    [null, 'off'],
+                ],
+                [],
+            ],
+        ];
+
+        foreach ($forms as $template => [$action, $expectedInputs, $params]) {
+            $html = $this->container['template']->render($template, $params);
+            $document = new DOMDocument();
+            $document->loadHTML($html, LIBXML_NOERROR);
+            $xpath = new DOMXPath($document);
+
+            $formsInTemplate = $xpath->query('//form');
+            $this->assertCount(1, $formsInTemplate, $template);
+            $form = $formsInTemplate->item(0);
+            $this->assertSame($action, $form->getAttribute('action'), $template);
+            $this->assertSame('post', $form->getAttribute('method'), $template);
+
+            $inputs = [];
+            foreach ($xpath->query('.//input', $form) as $input) {
+                $inputs[] = [
+                    ($input->getAttributeNode('name') ?: null)?->value,
+                    ($input->getAttributeNode('autocomplete') ?: null)?->value,
+                ];
+            }
+            $this->assertSame($expectedInputs, $inputs, $template);
+
+            $csrf = $xpath->query('.//input[@name="csrf_token" and @type="hidden"]', $form);
+            $this->assertCount(1, $csrf, $template);
+            $this->assertTrue(
+                $this->container['token']->validateCSRFToken($csrf->item(0)->getAttribute('value')),
+                $template
+            );
+        }
+    }
+
     /** @dataProvider guestThemes */
     public function testGuestThemeIsPaintedBeforeStylesheets(string $theme): void
     {

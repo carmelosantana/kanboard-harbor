@@ -240,4 +240,28 @@
   :where(body:has([data-slot="tab-bar"] [aria-current="page"]:not([data-tab="me"])), #modal-overlay:has(.task-form-container)) #modal-box :is(input, select, textarea) {
     font-size: max(16px, 1rem);
   }
+
+  body:has(> .harbor-auth) {
+    padding-bottom: 0;
+  }
+
+  div.harbor-auth.stage {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 100dvh;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+      env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  }
+
+  .harbor-auth > .float.form-login {
+    width: 100%;
+    max-width: none;
+  }
+
+  :root .harbor-auth :is(input, button, .btn) {
+    min-height: 44px;
+  }
+
+  .harbor-auth .form-login input {
+    font-size: max(16px, 1rem);
+  }
 }

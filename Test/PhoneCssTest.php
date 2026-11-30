@@ -181,6 +181,26 @@ class PhoneCssTest extends TestCase
         $this->assertRule("$scope #modal-box :is(input, select, textarea)", 'font-size:\s*max\(16px,\s*1rem\)', $phone);
     }
 
+    public function testSignInAndTwoFactorFillTheSafePhoneViewport(): void
+    {
+        $phone = $this->phoneRules();
+        $stage = 'div.harbor-auth.stage';
+        $this->assertRule($stage, 'min-height:\s*100dvh', $phone);
+        $this->assertRule(
+            $stage,
+            'padding:\s*env\(safe-area-inset-top,\s*0px\)\s+env\(safe-area-inset-right,\s*0px\)'
+                . '\s+' . self::BOTTOM_INSET . '\s+env\(safe-area-inset-left,\s*0px\)',
+            $phone
+        );
+        $this->assertRule('.harbor-auth > .float.form-login', 'width:\s*100%', $phone);
+        $this->assertRule('.harbor-auth > .float.form-login', 'max-width:\s*none', $phone);
+        $this->assertRule(':root .harbor-auth :is(input, button, .btn)', 'min-height:\s*44px', $phone);
+        $this->assertRule('.harbor-auth .form-login input', 'font-size:\s*max\(16px,\s*1rem\)', $phone);
+
+        $desktop = preg_replace(self::PHONE_QUERY, '', $this->css);
+        $this->assertDoesNotMatchRegularExpression('~\.harbor-auth\b~', $desktop);
+    }
+
     private function assertTouchTarget(string $selector, string $css): void
     {
         $this->assertRule($selector, 'min-height:\s*44px', $css);
