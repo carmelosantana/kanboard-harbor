@@ -8,9 +8,11 @@ use Kanboard\Model\UserModel;
 use Kanboard\Plugin\Harbor\Action\ActionRegistry;
 use Kanboard\Plugin\Harbor\Assets\ModuleLoader;
 use Kanboard\Plugin\Harbor\Controller\SubtaskStatusController;
+use Kanboard\Plugin\Harbor\Helper\HarborHelper;
 use Kanboard\Plugin\Harbor\Helper\KitHelper;
 use Kanboard\Plugin\Harbor\Theme\PresetRegistry;
 use Kanboard\Plugin\Harbor\Theme\TemplateChain;
+use Kanboard\Plugin\Harbor\Theme\ThemeColors;
 use WeakMap;
 
 /**
@@ -44,6 +46,9 @@ class Plugin extends Base
         $this->container['harborActionRegistry'] = static fn ($container) => new ActionRegistry($container);
         $this->container['harborPresetRegistry'] = static fn ($container) =>
             PresetRegistry::fromHook($container['hook'], $container['logger']);
+        $this->container['harborTheme'] = static fn ($container) =>
+            new ThemeColors($container['harborPresetRegistry'], $container['configModel']);
+        $this->helper->register('harbor', HarborHelper::class);
         $this->helper->register('kit', KitHelper::class);
         $this->hook->on('kit:actions', $this->subtaskActions(...));
         $this->hook->on('kit:modules', static fn (string $controller, ?string $plugin): array =>

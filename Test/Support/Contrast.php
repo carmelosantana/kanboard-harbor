@@ -8,6 +8,16 @@ final class Contrast
 {
     private const NUMBER = '([+-]?(?:\d+(?:\.\d+)?|\.\d+))';
 
+    public static function hex(string $color): string
+    {
+        $channels = array_map(
+            static fn (float $channel): int => (int) round(255 * self::encodedChannel($channel)),
+            self::linearSrgb($color)
+        );
+
+        return sprintf('#%02x%02x%02x', ...$channels);
+    }
+
     public static function ratio(string $foreground, string $background): float
     {
         return self::luminanceRatio(
@@ -40,13 +50,9 @@ final class Contrast
     private static function mixedLuminance(array $tone, array $base, float $weight): float
     {
         // CSS color-mix(in srgb, ...) interpolates gamma-encoded channels.
-        $encode = static fn (float $channel): float => $channel <= 0.0031308
-            ? 12.92 * $channel
-            : 1.055 * $channel ** (1 / 2.4) - 0.055;
-
         return self::luminance(array_map(
             static fn (float $toneChannel, float $baseChannel): float => self::linearChannel(
-                $encode($toneChannel) * $weight + $encode($baseChannel) * (1 - $weight)
+                self::encodedChannel($toneChannel) * $weight + self::encodedChannel($baseChannel) * (1 - $weight)
             ),
             $tone,
             $base
@@ -62,6 +68,11 @@ final class Contrast
     private static function linearChannel(float $channel): float
     {
         return $channel <= 0.04045 ? $channel / 12.92 : (($channel + 0.055) / 1.055) ** 2.4;
+    }
+
+    private static function encodedChannel(float $channel): float
+    {
+        return $channel <= 0.0031308 ? 12.92 * $channel : 1.055 * $channel ** (1 / 2.4) - 0.055;
     }
 
     private static function linearSrgb(string $color): array

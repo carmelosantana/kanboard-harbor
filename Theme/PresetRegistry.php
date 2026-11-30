@@ -10,6 +10,12 @@ final class PresetRegistry
 {
     private const DEFAULT_ID = 'newburgh';
 
+    // Resolved from tokens.css and pinned by ThemeColorsTest.
+    private const THEME_COLORS = [
+        self::DEFAULT_ID => ['light' => '#f9f7f5', 'dark' => '#080f17'],
+        'shadcn' => ['light' => '#ffffff', 'dark' => '#0a0a0a'],
+    ];
+
     // Literal first-paint backgrounds from the critical region of Assets/css/tokens.css.
     private array $presets = [
         self::DEFAULT_ID => [
@@ -74,6 +80,22 @@ final class PresetRegistry
     public function resolve(string $id): array
     {
         return $this->presets[$id] ?? $this->presets[self::DEFAULT_ID];
+    }
+
+    /** @return array{light: string, dark: string} */
+    public function themeColors(string $id): array
+    {
+        if (isset(self::THEME_COLORS[$id])) {
+            return self::THEME_COLORS[$id];
+        }
+
+        $background = $this->resolve($id)['background'];
+        $hex = '~\A#[0-9a-fA-F]{6}\z~';
+        if (preg_match($hex, $background['light']) && preg_match($hex, $background['dark'])) {
+            return array_map('strtolower', $background);
+        }
+
+        return self::THEME_COLORS[self::DEFAULT_ID];
     }
 
     private static function warn(?LoggerInterface $logger, string $message, array $context = []): void

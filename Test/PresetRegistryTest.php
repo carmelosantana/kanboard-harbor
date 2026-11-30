@@ -76,6 +76,18 @@ class PresetRegistryTest extends TestCase
         $this->assertSame($shadcn['background'], $presets['shadcn-copy']['background']);
     }
 
+    public function testThemeColorsFallBackAsAPairWhenOnlyOneBackgroundIsSixDigitHex(): void
+    {
+        $hook = new Hook();
+        $descriptor = self::descriptor();
+        $descriptor['background']['dark'] = '#16150fff';
+        $hook->on('harbor:presets', static fn () => $descriptor);
+        $registry = PresetRegistry::fromHook($hook);
+
+        $this->assertSame($descriptor, $registry->resolve('retro'));
+        $this->assertSame($registry->themeColors('newburgh'), $registry->themeColors('retro'));
+    }
+
     public function testThrowingListenerIsLoggedAndDoesNotStopPresetResolution(): void
     {
         $hook = new Hook();
