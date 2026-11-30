@@ -138,6 +138,55 @@ class PhoneCssTest extends TestCase
         );
     }
 
+    public function testTaskSubtasksStackWithLabelsAndTouchTargets(): void
+    {
+        $phone = $this->phoneRules();
+        $this->assertRule('table.subtasks-table tr', 'display:\s*grid', $phone);
+        $this->assertRule('table.subtasks-table td[data-label]::before', 'content:\s*attr\(data-label\)', $phone);
+        $this->assertRule('table.subtasks-table thead', 'clip-path:\s*inset\(50%\)', $phone);
+        $this->assertRule('table.subtasks-table thead', 'position:\s*absolute', $phone);
+        $this->assertTouchTarget(':is(.js-subtask-toggle-status, .subtask-table-td a, [data-slot="subtask-actions-trigger"])', $phone);
+    }
+
+    public function testTaskCommentsWrapAndHaveATouchMenu(): void
+    {
+        $phone = $this->phoneRules();
+        foreach (['.comment', '.markdown pre'] as $selector) {
+            $this->assertRule($selector, 'white-space:\s*pre-wrap', $phone);
+            $this->assertRule($selector, 'overflow-wrap:\s*anywhere', $phone);
+        }
+        $this->assertTouchTarget('.comment-actions .dropdown-menu', $phone);
+        $this->assertTouchTarget('.comment-actions .active-dropdown-menu', $phone);
+    }
+
+    public function testQuickCreateModalFillsTheSafeViewportAndStacksFields(): void
+    {
+        $phone = $this->phoneRules();
+        $scope = ':where(body:has([data-slot="tab-bar"] [aria-current="page"]:not([data-tab="me"])), #modal-overlay:has(.task-form-container))';
+        foreach ([
+            'inset:\s*0',
+            'width:\s*100%\s*!important',
+            'max-width:\s*none',
+            'height:\s*100dvh',
+            'max-height:\s*none',
+            'transform:\s*none',
+            'box-sizing:\s*border-box',
+            'padding:\s*env\(safe-area-inset-top,\s*0px\)\s+env\(safe-area-inset-right,\s*0px\)'
+                . '\s+' . self::BOTTOM_INSET . '\s+env\(safe-area-inset-left,\s*0px\)',
+        ] as $declaration) {
+            $this->assertRule("$scope #modal-box", $declaration, $phone);
+        }
+        $this->assertRule("$scope #modal-box .form-column", 'width:\s*100%', $phone);
+        $this->assertRule("$scope #modal-box .task-form-container", 'display:\s*block', $phone);
+        $this->assertRule("$scope #modal-box :is(input, select, textarea)", 'font-size:\s*max\(16px,\s*1rem\)', $phone);
+    }
+
+    private function assertTouchTarget(string $selector, string $css): void
+    {
+        $this->assertRule($selector, 'min-height:\s*44px', $css);
+        $this->assertRule($selector, 'min-width:\s*44px', $css);
+    }
+
     private function phoneRules(): string
     {
         preg_match_all(self::PHONE_QUERY, $this->css, $matches);

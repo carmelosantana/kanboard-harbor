@@ -22,7 +22,9 @@ function target() {
   };
 }
 
-function harness({ tabBar = true, board = null } = {}) {
+function harness({
+  tabBar = true, board = null, MutationObserver = board?.MutationObserver ?? class { observe() {} },
+} = {}) {
 
   function tab(id, tag = 'button') {
     const button = {
@@ -72,8 +74,9 @@ function harness({ tabBar = true, board = null } = {}) {
     const querySelector = document.querySelector;
     document.querySelector = selector => board.parent.querySelector(selector) ?? querySelector(selector);
     document.createElement = board.createElement;
+    board.parent.parentElement = document;
   }
-  const window = { MutationObserver: board?.MutationObserver };
+  const window = { MutationObserver };
   const context = createContext({ window, document });
   runInContext(core, context);
   const popups = [];
@@ -125,8 +128,13 @@ function boardFixture() {
 
   function notify(node, type = 'childList') {
     for (const observer of observers) {
-      const options = observer.targets.get(node) ?? observer.targets.get(node.parentElement);
-      if (options?.[type]) observer.callback([{ target: node }]);
+      for (let ancestor = node; ancestor; ancestor = ancestor.parentElement) {
+        const options = observer.targets.get(ancestor);
+        if (options?.[type] && (ancestor === node || options.subtree)) {
+          observer.callback([{ type, target: node, addedNodes: [] }]);
+          break;
+        }
+      }
     }
   }
 
@@ -173,6 +181,7 @@ function boardFixture() {
   function container(...rows) {
     return {
       ...target(), id: 'board-container', parentElement: parent, rows, scrollLeft: 0,
+      contains(node) { return node === this; },
       before(node) { parent.children.splice(parent.children.indexOf(this), 0, node); },
       querySelector(selector) {
         if (selector === '#board') return { rows: this.rows };
@@ -285,4 +294,60 @@ test('sheets does nothing without a tab bar', () => {
   assert.doesNotThrow(() => h.Kit.phone.sheets(h.document));
   h.click(h.me);
   assert.deepEqual(h.popups, []);
+});
+
+function subtaskTable() {
+  const row = (...cells) => ({ cells });
+  const header = textContent => ({ tagName: 'TH', textContent, colSpan: 1 });
+  const cell = (colSpan = 1) => ({ tagName: 'TD', colSpan, dataset: {} });
+  const heading = row(header(' Title '), header('Assignee'), header(''), header('Time tracking'));
+  const first = row(cell(), cell(), cell(), cell());
+  const second = row(cell(), cell(2), cell());
+  return {
+    table: {
+      tHead: { rows: [heading] },
+      rows: [heading, first, second],
+      matches: selector => selector === 'table.subtasks-table',
+    },
+    first, second,
+  };
+}
+
+test('subtask labels match header positions on every row and skip a colspan', () => {
+  const { Kit } = harness();
+  const { table, first, second } = subtaskTable();
+  const root = { querySelectorAll: selector => selector === 'table.subtasks-table' ? [table] : [] };
+  const labels = row => row.cells.map(cell => cell.dataset.label);
+  Kit.phone.labels(root);
+  assert.deepEqual(labels(first), ['Title', 'Assignee', undefined, 'Time tracking']);
+  assert.deepEqual(labels(second), ['Title', undefined, 'Time tracking']);
+  first.cells.forEach(cell => Object.freeze(cell.dataset));
+  second.cells.forEach(cell => Object.freeze(cell.dataset));
+  Kit.phone.labels(root);
+  assert.deepEqual(labels(second), ['Title', undefined, 'Time tracking']);
+});
+
+test('subtask labels refresh when core inserts a modal or replaces table rows', () => {
+  let notify;
+  class MutationObserver {
+    constructor(callback) { notify = callback; }
+    observe() {}
+    disconnect() {}
+  }
+  const { document } = harness({ MutationObserver });
+  const { table, first } = subtaskTable();
+  const tables = [];
+  document.querySelectorAll = selector => selector === 'table.subtasks-table' ? tables : [];
+  document.emit('DOMContentLoaded');
+
+  tables.push(table);
+  const modal = { querySelector: selector => selector === 'table.subtasks-table' ? table : null };
+  notify([{ type: 'childList', target: document, addedNodes: [modal] }]);
+  assert.equal(first.cells[3].dataset.label, 'Time tracking');
+
+  const replacement = subtaskTable().first;
+  table.rows[1] = replacement;
+  const body = { closest: selector => selector === 'table.subtasks-table' ? table : null };
+  notify([{ type: 'childList', target: body, addedNodes: [replacement] }]);
+  assert.equal(replacement.cells[1].dataset.label, 'Assignee');
 });

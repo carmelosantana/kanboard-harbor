@@ -4,7 +4,9 @@
   const Kit = window.Kit;
   const wiredBars = new WeakSet();
   const switchers = new WeakMap();
+  const refreshObservers = new WeakMap();
   const userMenu = 'header .menus-container > .dropdown:last-child > ul';
+  const subtaskTable = 'table.subtasks-table';
 
   function sheets(root) {
     const bar = root.querySelector('[data-slot="tab-bar"]');
@@ -56,7 +58,7 @@
     return [];
   }
 
-  function makeSwitcher(root, parent) {
+  function makeSwitcher() {
     const bar = document.createElement('div');
     bar.dataset.slot = 'column-switcher';
     const status = document.createElement('div');
@@ -113,19 +115,12 @@
       show(closest);
     }
 
-    const observer = new window.MutationObserver(() => columns(root));
     return function refresh(board) {
       if (board !== container) {
         container?.removeEventListener('scroll', syncScroll);
         if (!container) board.before(bar);
         container = board;
         container.addEventListener('scroll', syncScroll, { passive: true });
-        observer.disconnect();
-        // Core can replace the container itself as well as update its contents.
-        observer.observe(parent, { childList: true });
-        observer.observe(container, {
-          childList: true, subtree: true, characterData: true, attributeFilter: ['class', 'hidden'],
-        });
       }
       entries = boardColumns(container);
       bar.hidden = entries.length === 0;
@@ -137,16 +132,59 @@
     const board = root.querySelector('#board-container');
     if (!board?.parentElement) return;
     const parent = board.parentElement;
-    if (!switchers.has(parent)) switchers.set(parent, makeSwitcher(root, parent));
+    if (!switchers.has(parent)) switchers.set(parent, makeSwitcher());
     switchers.get(parent)(board);
+    observeRefresh(root, board);
   }
 
-  Kit.phone = { sheets, columns, labels() {} };
+  function labels(root) {
+    for (const table of root.querySelectorAll(subtaskTable)) {
+      const headings = [];
+      for (const cell of table.tHead?.rows[0]?.cells ?? []) {
+        const label = cell.textContent.trim();
+        for (let index = 0; index < cell.colSpan; index++) headings.push(label);
+      }
+      for (const row of table.rows) {
+        let column = 0;
+        for (const cell of row.cells) {
+          const label = cell.colSpan === 1 ? headings[column] : '';
+          column += cell.colSpan;
+          if (cell.tagName !== 'TD') continue;
+          if (label && label !== cell.dataset.label) cell.dataset.label = label;
+          if (!label && cell.dataset.label !== undefined) delete cell.dataset.label;
+        }
+      }
+    }
+  }
+
+  function observeRefresh(root, board = null) {
+    const previous = refreshObservers.get(root);
+    if (previous && (!board || previous.board === board)) return;
+    previous?.observer.disconnect();
+
+    const parent = board?.parentElement;
+    const observer = new window.MutationObserver(records => {
+      if (board && records.some(({ target }) => target === parent || board.contains(target))) columns(root);
+      if (records.some(({ type, target, addedNodes }) => type !== 'attributes' && (
+        (type === 'characterData' ? target.parentElement : target)?.closest?.(subtaskTable)
+        || Array.from(addedNodes).some(node => node.matches?.(subtaskTable) || node.querySelector?.(subtaskTable))
+      ))) labels(root);
+    });
+    refreshObservers.set(root, { board, observer });
+    // Core can replace a whole modal or board as well as update its contents.
+    observer.observe(root, { childList: true, subtree: true, characterData: true });
+    if (board) {
+      observer.observe(board, { subtree: true, attributeFilter: ['class', 'hidden'] });
+    }
+  }
+
+  Kit.phone = { sheets, columns, labels };
 
   function initialize() {
     Kit.phone.sheets(document);
     Kit.phone.columns(document);
     Kit.phone.labels(document);
+    observeRefresh(document);
   }
 
   if (document.readyState === 'loading') {
