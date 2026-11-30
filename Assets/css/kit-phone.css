@@ -65,6 +65,18 @@
     overflow-y: auto;
   }
 
+  [data-slot="phone-sheet"] :is(ul, ol) {
+    list-style: none;
+    padding: 0;
+  }
+
+  [data-slot="phone-sheet"] li > :is(a, button),
+  [role="menu"] [role="menuitem"] {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
   [data-slot="phone-sheet"][hidden] {
     display: none;
   }

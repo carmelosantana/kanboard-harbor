@@ -236,6 +236,23 @@ class PhoneCssTest extends TestCase
         }
     }
 
+    public function testSheetListsAreTouchRows(): void
+    {
+        $phone = $this->phoneRules();
+        $this->assertRule('[data-slot="phone-sheet"] :is(ul, ol)', 'list-style:\s*none', $phone);
+        foreach (['display:\s*flex', 'align-items:\s*center', 'min-height:\s*44px'] as $declaration) {
+            $this->assertRule('[data-slot="phone-sheet"] li > :is(a, button)', $declaration, $phone);
+        }
+    }
+
+    public function testDropdownMenuItemsAreTouchTargets(): void
+    {
+        $phone = $this->phoneRules();
+        foreach (['display:\s*flex', 'align-items:\s*center', 'min-height:\s*44px'] as $declaration) {
+            $this->assertRule('[role="menu"] [role="menuitem"]', $declaration, $phone);
+        }
+    }
+
     private function assertTouchTarget(string $selector, string $css): void
     {
         $this->assertRule($selector, 'min-height:\s*44px', $css);
