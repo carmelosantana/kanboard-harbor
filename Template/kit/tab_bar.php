@@ -17,7 +17,7 @@ $newUrl = match (true) {
 };
 
 ?>
-<nav data-slot="tab-bar" aria-label="<?= $this->text->e(t('Main')) ?>">
+<nav data-slot="tab-bar" aria-label="<?= $this->text->e(t('Main')) ?>" data-label-prev="<?= $this->text->e(t('Previous column')) ?>" data-label-next="<?= $this->text->e(t('Next column')) ?>">
     <?php foreach ($tabs as $id => [$label, $icon, $url]): ?>
         <a data-slot="tab" data-tab="<?= $id ?>" href="<?= $url ?>"<?= $active === $id ? ' aria-current="page"' : '' ?>>
             <i class="fa fa-<?= $icon ?>" aria-hidden="true"></i>

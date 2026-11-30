@@ -58,7 +58,7 @@
     return [];
   }
 
-  function makeSwitcher() {
+  function makeSwitcher(names) {
     const bar = document.createElement('div');
     bar.dataset.slot = 'column-switcher';
     const status = document.createElement('div');
@@ -72,15 +72,15 @@
     let container;
     let entries = [];
     let index = 0;
-    const prev = button('prev', 'Previous column', '‹', -1);
-    const next = button('next', 'Next column', '›', 1);
+    const prev = button('prev', names.prev, '‹', -1);
+    const next = button('next', names.next, '›', 1);
     bar.append(prev, status, next);
 
     function button(part, name, text, step) {
       const control = document.createElement('button');
       control.type = 'button';
       control.dataset.part = part;
-      control.setAttribute('aria-label', name);
+      if (name) control.setAttribute('aria-label', name);
       control.textContent = text;
       control.addEventListener('click', () => {
         const destination = index + step;
@@ -132,7 +132,12 @@
     const board = root.querySelector('#board-container');
     if (!board?.parentElement) return;
     const parent = board.parentElement;
-    if (!switchers.has(parent)) switchers.set(parent, makeSwitcher());
+    if (!switchers.has(parent)) {
+      // Translated in PHP (Template/kit/tab_bar.php); a public board has no tab bar and keeps the arrow glyphs.
+      const tabBar = root.querySelector('[data-slot="tab-bar"]');
+      const names = { prev: tabBar?.dataset.labelPrev, next: tabBar?.dataset.labelNext };
+      switchers.set(parent, makeSwitcher(names));
+    }
     switchers.get(parent)(board);
     observeRefresh(root, board);
   }

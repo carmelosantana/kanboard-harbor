@@ -23,9 +23,9 @@ ob_start();
             <button type="button" data-slot="tab" data-tab="me" aria-controls="harbor-phone-me" aria-haspopup="dialog" disabled><i class="fa fa-user" aria-hidden="true"></i> Me</button>
         </nav>
         <div data-slot="column-switcher">
-            <button type="button" data-part="prev" aria-label="Previous column" disabled>‹</button>
+            <button type="button" data-part="prev" aria-label="<?= $this->text->e(t('Previous column')) ?>" disabled>‹</button>
             <div role="status"><span data-part="label">In progress</span><span data-part="count">3</span></div>
-            <button type="button" data-part="next" aria-label="Next column" disabled>›</button>
+            <button type="button" data-part="next" aria-label="<?= $this->text->e(t('Next column')) ?>" disabled>›</button>
         </div>
         <div id="harbor-phone-me" data-slot="phone-sheet" role="dialog" aria-label="Me">
             <h2>Me</h2>

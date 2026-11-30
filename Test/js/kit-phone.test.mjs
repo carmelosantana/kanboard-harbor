@@ -48,7 +48,12 @@ function harness({
   const me = tab('me');
   const create = tab('new');
   const createLink = tab('new', 'a');
-  const bar = { ...target(), contains: node => [me, create, createLink].includes(node) };
+  // Labels arrive translated from PHP on the tab bar; the test uses French to prove they are read.
+  const bar = {
+    ...target(),
+    dataset: { labelPrev: 'Colonne précédente', labelNext: 'Colonne suivante' },
+    contains: node => [me, create, createLink].includes(node),
+  };
   const menu = {
     children: [],
     replaceChildren(...children) { this.children = children; },
@@ -212,8 +217,8 @@ test('switcher tracks the first header row as buttons and touch scrolling move t
   const count = part('count');
   const prev = part('prev');
   const next = part('next');
-  assert.equal(prev.getAttribute('aria-label'), 'Previous column');
-  assert.equal(next.getAttribute('aria-label'), 'Next column');
+  assert.equal(prev.getAttribute('aria-label'), 'Colonne précédente');
+  assert.equal(next.getAttribute('aria-label'), 'Colonne suivante');
   assert.equal(label.textContent, 'Backlog');
   assert.equal(count.textContent, '4');
   assert.equal(prev.disabled, true);
@@ -350,4 +355,10 @@ test('subtask labels refresh when core inserts a modal or replaces table rows', 
   const body = { closest: selector => selector === 'table.subtasks-table' ? table : null };
   notify([{ type: 'childList', target: body, addedNodes: [replacement] }]);
   assert.equal(replacement.cells[1].dataset.label, 'Assignee');
+});
+
+test('column switcher labels come from PHP, not English literals in the script', () => {
+  assert.doesNotMatch(phone, /Previous column|Next column/);
+  assert.match(phone, /labelPrev/);
+  assert.match(phone, /labelNext/);
 });

@@ -18,6 +18,8 @@ class TabBarTemplateTest extends Base
     {
         $dom = $this->render();
         $this->assertSame(1, $dom->query(self::BAR . '[@aria-label="Main"]')->length);
+        // kit-phone.js names the board column switcher from these translated labels.
+        $this->assertSame(1, $dom->query(self::BAR . '[@data-label-prev="Previous column"][@data-label-next="Next column"]')->length);
         $this->assertSame(1, $dom->query(self::BAR)->length);
         $this->assertCoreTabs($dom);
 
