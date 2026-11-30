@@ -147,8 +147,9 @@ function boardFixture() {
     const attributes = new Map();
     return {
       ...target(), tagName, dataset: {}, children: [], hidden: false, disabled: false, textContent: '',
-      setAttribute: (name, value) => attributes.set(name, value),
-      getAttribute: name => attributes.get(name),
+      // Like the DOM: setAttribute stores a string, so undefined becomes "undefined".
+      setAttribute: (name, value) => attributes.set(name, String(value)),
+      getAttribute: name => attributes.has(name) ? attributes.get(name) : null,
       append(...children) { this.children.push(...children); },
       click() { if (!this.disabled) this.emit('click'); },
     };
@@ -361,4 +362,16 @@ test('column switcher labels come from PHP, not English literals in the script',
   assert.doesNotMatch(phone, /Previous column|Next column/);
   assert.match(phone, /labelPrev/);
   assert.match(phone, /labelNext/);
+});
+
+test('switcher on a board without a tab bar keeps the glyphs and sets no aria-label', () => {
+  const fixture = boardFixture();
+  const { document, Kit } = harness({ tabBar: false, board: fixture });
+  Kit.phone.columns(document);
+  const switcher = fixture.parent.querySelector('[data-slot="column-switcher"]');
+  const part = name => switcher.children.flatMap(node => [node, ...node.children]).find(node => node.dataset.part === name);
+  for (const [name, glyph] of [['prev', '‹'], ['next', '›']]) {
+    assert.equal(part(name).getAttribute('aria-label'), null, `${name} has no aria-label`);
+    assert.equal(part(name).textContent, glyph);
+  }
 });
