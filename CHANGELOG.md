@@ -5,6 +5,11 @@ All notable changes to Harbor (formerly ShadcnTheme) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.4.1 — 2026-11-30
+
+- A stored secret's entry collapses only after `kit-settings.js` binds the settings page (`data-bound`), so without JavaScript a stored key can still be replaced.
+- A code block in a settings intro scrolls inside the intro instead of widening the page on phones.
+
 ## 2.4.0 — 2026-11-30
 
 ### Added
