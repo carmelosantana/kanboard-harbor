@@ -6,6 +6,10 @@ use Kanboard\Core\Plugin\Hook;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
+/**
+ * A harbor:phone:tabs listener can return null when it has nothing to add.
+ * Null returns are ignored without a warning.
+ */
 final class PhoneTabs
 {
     public const CORE_IDS = ['dashboard', 'boards', 'search', 'new', 'me'];
@@ -20,11 +24,11 @@ final class PhoneTabs
     public static function fromHook(Hook $hook, ?LoggerInterface $logger = null): self
     {
         $tabs = [];
-        foreach ($hook->getListeners(self::HOOK) as $listener) {
+        foreach ($hook->getListeners(self::HOOK) as $index => $listener) {
             try {
                 $result = $listener();
-            } catch (Throwable $exception) {
-                self::warn($logger, ['exception' => $exception]);
+            } catch (Throwable) {
+                self::warn($logger, ['listener' => $index, 'id' => null]);
                 continue;
             }
             if ($result === null) {
@@ -34,7 +38,8 @@ final class PhoneTabs
             $entries = is_array($result) && array_is_list($result) ? $result : [$result];
             foreach ($entries as $entry) {
                 if (!self::isValid($entry) || isset($tabs[$entry['id']])) {
-                    self::warn($logger);
+                    $id = is_array($entry) ? ($entry['id'] ?? null) : null;
+                    self::warn($logger, ['listener' => $index, 'id' => is_string($id) ? $id : null]);
                     continue;
                 }
 
@@ -66,7 +71,9 @@ final class PhoneTabs
             && preg_match('~\A[a-z][a-z0-9-]{1,31}\z~', $entry['id']) === 1
             && !in_array($entry['id'], self::CORE_IDS, true)
             && is_string($entry['label'] ?? null)
-            && $entry['label'] !== ''
+            && trim($entry['label']) !== ''
+            && mb_check_encoding($entry['label'], 'UTF-8')
+            && preg_match('~\p{C}~u', $entry['label']) === 0
             && mb_strlen($entry['label'], 'UTF-8') <= 64
             && is_string($entry['icon'] ?? null)
             && preg_match('~\A[a-z0-9-]{1,32}\z~', $entry['icon']) === 1
@@ -86,10 +93,10 @@ final class PhoneTabs
                     && strpbrk($url, "\t\r\n") === false));
     }
 
-    private static function warn(?LoggerInterface $logger, array $context = []): void
+    private static function warn(?LoggerInterface $logger, array $context): void
     {
         if ($logger === null) {
-            error_log(self::WARNING);
+            error_log(self::WARNING . ' ' . json_encode($context, JSON_INVALID_UTF8_SUBSTITUTE));
         } else {
             $logger->warning(self::WARNING, $context);
         }

@@ -64,6 +64,10 @@ class PhoneTabsTest extends TestCase
         yield 'id with newline' => ['id', "chat\n"];
         yield 'non-string label' => ['label', 25];
         yield 'empty label' => ['label', ''];
+        yield 'whitespace-only label' => ['label', '   '];
+        yield 'invalid UTF-8 label' => ['label', "Chat\xFF"];
+        yield 'label with a control character' => ['label', "Chat\0"];
+        yield 'label with a format character' => ['label', "Chat\u{202E}"];
         yield 'long label' => ['label', str_repeat('é', 65)];
         yield 'non-string icon' => ['icon', 25];
         yield 'empty icon' => ['icon', ''];
@@ -80,6 +84,8 @@ class PhoneTabsTest extends TestCase
         yield 'protocol-relative URL' => ['url', '//evil.example/'];
         yield 'slash followed by a backslash' => ['url', '/\\evil.example/'];
         yield 'second slash after a tab' => ['url', "/\t/evil.example/"];
+        yield 'second slash after a newline' => ['url', "/\n/evil.example/"];
+        yield 'second slash after a carriage return' => ['url', "/\r/evil.example/"];
     }
 
     public function testValidBoundaryValuesAndLabelsArePreserved(): void
@@ -104,7 +110,35 @@ class PhoneTabsTest extends TestCase
         $hook->on('harbor:phone:tabs', static fn () => throw new Error('Tab provider failed'));
         $hook->on('harbor:phone:tabs', static fn () => ['invalid', ['id' => 'incomplete'], self::entry()]);
 
-        $this->assertSame([self::entry()], PhoneTabs::fromHook($hook, $this->logger(3))->all());
+        $contexts = [];
+        $logger = $this->logger(3);
+        $logger->method('warning')->willReturnCallback(static function (string $message, array $context) use (&$contexts): void {
+            $contexts[] = $context;
+        });
+
+        $this->assertSame([self::entry()], PhoneTabs::fromHook($hook, $logger)->all());
+        $this->assertSame([
+            ['listener' => 0, 'id' => null],
+            ['listener' => 1, 'id' => null],
+            ['listener' => 1, 'id' => 'incomplete'],
+        ], $contexts);
+    }
+
+    /** @dataProvider scalarListenerResults */
+    public function testScalarListenerResultIsLoggedWithoutStoppingOtherListeners(string|int|bool $result): void
+    {
+        $hook = new Hook();
+        $hook->on('harbor:phone:tabs', static fn () => $result);
+        $hook->on('harbor:phone:tabs', static fn () => self::entry());
+
+        $this->assertSame([self::entry()], PhoneTabs::fromHook($hook, $this->logger(1))->all());
+    }
+
+    public static function scalarListenerResults(): iterable
+    {
+        yield 'string' => ['oops'];
+        yield 'integer' => [42];
+        yield 'boolean' => [false];
     }
 
     public function testEmptyListenerResultsAreIgnored(): void
