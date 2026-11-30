@@ -108,6 +108,36 @@ class PhoneCssTest extends TestCase
         );
     }
 
+    public function testDashboardAndSearchListsStackOnPhones(): void
+    {
+        $scope = 'body:has([data-slot="tab-bar"] :is([data-tab="dashboard"], [data-tab="search"])[aria-current="page"])';
+        $phone = $this->phoneRules();
+        foreach ([
+            '.table-list-row' => [
+                'display:\s*flex',
+                'flex-direction:\s*column',
+                'gap:\s*var\(--space-1,\s*\.25rem\)',
+            ],
+            '.table-list-details' => ['display:\s*flex', 'flex-wrap:\s*wrap'],
+            '.table-list-row a' => ['min-height:\s*44px', 'display:\s*inline-flex'],
+            '.table-list-header' => ['display:\s*flex', 'flex-direction:\s*column'],
+            '.page form .input-addon' => ['width:\s*100%'],
+        ] as $selector => $declarations) {
+            foreach ($declarations as $declaration) {
+                $this->assertRule("$scope $selector", $declaration, $phone);
+            }
+        }
+    }
+
+    public function testDashboardAndSearchListSelectorsAreAbsentOutsideThePhoneQuery(): void
+    {
+        $desktop = preg_replace(self::PHONE_QUERY, '', $this->css);
+        $this->assertDoesNotMatchRegularExpression(
+            '~(?:\.table-list-(?:row|details|header)|\.page\s+form\s+\.input-addon)(?![\w-])~',
+            $desktop
+        );
+    }
+
     private function phoneRules(): string
     {
         preg_match_all(self::PHONE_QUERY, $this->css, $matches);

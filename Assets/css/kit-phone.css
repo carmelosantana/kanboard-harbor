@@ -126,4 +126,30 @@
   [data-slot="column-switcher"] button:disabled {
     opacity: .5;
   }
+
+  body:has([data-slot="tab-bar"] :is([data-tab="dashboard"], [data-tab="search"])[aria-current="page"]) .table-list-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1, .25rem);
+  }
+
+  body:has([data-slot="tab-bar"] :is([data-tab="dashboard"], [data-tab="search"])[aria-current="page"]) .table-list-details {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  body:has([data-slot="tab-bar"] :is([data-tab="dashboard"], [data-tab="search"])[aria-current="page"]) .table-list-row a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  body:has([data-slot="tab-bar"] :is([data-tab="dashboard"], [data-tab="search"])[aria-current="page"]) .table-list-header {
+    display: flex;
+    flex-direction: column;
+  }
+
+  body:has([data-slot="tab-bar"] :is([data-tab="dashboard"], [data-tab="search"])[aria-current="page"]) .page form .input-addon {
+    width: 100%;
+  }
 }
