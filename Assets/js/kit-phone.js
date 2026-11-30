@@ -3,6 +3,7 @@
 
   const Kit = window.Kit;
   const wiredBars = new WeakSet();
+  const switchers = new WeakMap();
   const userMenu = 'header .menus-container > .dropdown:last-child > ul';
 
   function sheets(root) {
@@ -33,7 +34,114 @@
     });
   }
 
-  Kit.phone = { sheets, columns() {}, labels() {} };
+  function boardColumns(container) {
+    const rows = container.querySelector('#board')?.rows ?? [];
+    // Multi-swimlane boards start with a blank sizing row and a swimlane heading.
+    for (const row of rows) {
+      const headers = Array.from(row.querySelectorAll('th.board-column-header[data-column-id]'))
+        .filter(header => !header.classList.contains('board-column-header-first'));
+      if (!headers.length) continue;
+
+      return headers.filter(header => !header.hidden && !header.classList.contains('board-column-header-collapsed'))
+        .map(header => {
+          const title = header.querySelector('.board-column-title');
+          const count = header.querySelector('#task-number-column-' + header.dataset.columnId);
+          return {
+            header,
+            title: (title?.querySelector('.dropdown-menu') ?? title)?.textContent.trim() ?? '',
+            count: count?.textContent.trim().match(/\d+$/)?.[0] ?? '0',
+          };
+        });
+    }
+    return [];
+  }
+
+  function makeSwitcher(root, parent) {
+    const bar = document.createElement('div');
+    bar.dataset.slot = 'column-switcher';
+    const status = document.createElement('div');
+    status.setAttribute('role', 'status');
+    const label = document.createElement('span');
+    label.dataset.part = 'label';
+    const count = document.createElement('span');
+    count.dataset.part = 'count';
+    status.append(label, count);
+
+    let container;
+    let entries = [];
+    let index = 0;
+    const prev = button('prev', 'Previous column', '‹', -1);
+    const next = button('next', 'Next column', '›', 1);
+    bar.append(prev, status, next);
+
+    function button(part, name, text, step) {
+      const control = document.createElement('button');
+      control.type = 'button';
+      control.dataset.part = part;
+      control.setAttribute('aria-label', name);
+      control.textContent = text;
+      control.addEventListener('click', () => {
+        const destination = index + step;
+        if (!entries[destination]) return;
+        container.scrollTo(entries[destination].header.offsetLeft, 0);
+        show(destination);
+      });
+      return control;
+    }
+
+    function show(position) {
+      index = position;
+      const entry = entries[index];
+      if (!entry) return;
+      if (label.textContent !== entry.title) label.textContent = entry.title;
+      if (count.textContent !== entry.count) count.textContent = entry.count;
+      prev.disabled = index === 0;
+      next.disabled = index === entries.length - 1;
+    }
+
+    function syncScroll() {
+      let closest = 0;
+      let distance = Infinity;
+      const left = container.scrollLeft;
+      entries.forEach(({ header }, position) => {
+        const gap = Math.abs(header.offsetLeft - left);
+        if (gap < distance) {
+          distance = gap;
+          closest = position;
+        }
+      });
+      show(closest);
+    }
+
+    const observer = new window.MutationObserver(() => columns(root));
+    return function refresh(board) {
+      if (board !== container) {
+        container?.removeEventListener('scroll', syncScroll);
+        if (!container) board.before(bar);
+        container = board;
+        container.addEventListener('scroll', syncScroll, { passive: true });
+        observer.disconnect();
+        // Core can replace the container itself as well as update its contents.
+        observer.observe(parent, { childList: true });
+        observer.observe(container, {
+          childList: true, subtree: true, characterData: true, attributeFilter: ['class', 'hidden'],
+        });
+      }
+      entries = boardColumns(container);
+      bar.hidden = entries.length === 0;
+      syncScroll();
+    };
+  }
+
+  function columns(root) {
+    const board = root.querySelector('#board-container');
+    if (!board?.parentElement) return;
+    const parent = board.parentElement;
+    if (!switchers.has(parent)) switchers.set(parent, makeSwitcher(root, parent));
+    switchers.get(parent)(board);
+  }
+
+  Kit.phone = { sheets, columns, labels() {} };
 
   function initialize() {
     Kit.phone.sheets(document);

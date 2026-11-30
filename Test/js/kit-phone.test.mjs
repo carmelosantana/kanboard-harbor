@@ -6,19 +6,23 @@ import { createContext, runInContext } from 'node:vm';
 const core = readFileSync(new URL('../../Assets/js/kit.js', import.meta.url), 'utf8');
 const phone = readFileSync(new URL('../../Assets/js/kit-phone.js', import.meta.url), 'utf8');
 
-function harness({ tabBar = true } = {}) {
-  function target() {
-    const listeners = new Map();
-    return {
-      addEventListener(type, listener) {
-        if (!listeners.has(type)) listeners.set(type, []);
-        listeners.get(type).push(listener);
-      },
-      emit(type, event) {
-        for (const listener of listeners.get(type) ?? []) listener(event);
-      },
-    };
-  }
+function target() {
+  const listeners = new Map();
+  return {
+    addEventListener(type, listener) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(listener);
+    },
+    removeEventListener(type, listener) {
+      listeners.get(type)?.delete(listener);
+    },
+    emit(type, event) {
+      for (const listener of listeners.get(type) ?? []) listener(event);
+    },
+  };
+}
+
+function harness({ tabBar = true, board = null } = {}) {
 
   function tab(id, tag = 'button') {
     const button = {
@@ -64,7 +68,12 @@ function harness({ tabBar = true } = {}) {
     querySelector: selector => elements.get(selector) ?? null,
     querySelectorAll: () => [],
   };
-  const window = {};
+  if (board) {
+    const querySelector = document.querySelector;
+    document.querySelector = selector => board.parent.querySelector(selector) ?? querySelector(selector);
+    document.createElement = board.createElement;
+  }
+  const window = { MutationObserver: board?.MutationObserver };
   const context = createContext({ window, document });
   runInContext(core, context);
   const popups = [];
@@ -100,6 +109,157 @@ test('Me refreshes deep copies of the user menu on each open without duplicates'
   h.click(h.me);
   assert.deepEqual(h.menu.children.map(item => item.link.textContent), ['My profile', 'Install app']);
   assert.deepEqual(h.popups, [{ anchor: h.me, panel: h.meSheet, preset: 'dialog', opens: 2 }]);
+});
+
+function boardFixture() {
+  const observers = [];
+  class MutationObserver {
+    constructor(callback) {
+      this.callback = callback;
+      this.targets = new Map();
+      observers.push(this);
+    }
+    observe(node, options) { this.targets.set(node, options); }
+    disconnect() { this.targets.clear(); }
+  }
+
+  function notify(node, type = 'childList') {
+    for (const observer of observers) {
+      const options = observer.targets.get(node) ?? observer.targets.get(node.parentElement);
+      if (options?.[type]) observer.callback([{ target: node }]);
+    }
+  }
+
+  function createElement(tagName) {
+    const attributes = new Map();
+    return {
+      ...target(), tagName, dataset: {}, children: [], hidden: false, disabled: false, textContent: '',
+      setAttribute: (name, value) => attributes.set(name, value),
+      getAttribute: name => attributes.get(name),
+      append(...children) { this.children.push(...children); },
+      click() { if (!this.disabled) this.emit('click'); },
+    };
+  }
+
+  function header(id, title, count, offsetLeft, className = '') {
+    return {
+      dataset: { columnId: id },
+      hidden: false,
+      classList: { contains: name => className === name },
+      offsetLeft,
+      querySelector(selector) {
+        if (selector === '.board-column-title') {
+          return title && { textContent: title + ' Hide this column', querySelector: () => ({ textContent: title }) };
+        }
+        if (selector === '#task-number-column-' + id && count !== null) {
+          return { textContent: 'Task count ' + count };
+        }
+        return null;
+      },
+    };
+  }
+
+  const row = (...headers) => ({
+    querySelectorAll: selector => selector === 'th.board-column-header[data-column-id]' ? headers : [],
+  });
+  const parent = {
+    children: [],
+    querySelector(selector) {
+      if (selector === '#board-container') return this.children.find(node => node.id === 'board-container');
+      if (selector === '[data-slot="column-switcher"]') return this.children.find(node => node.dataset?.slot === 'column-switcher');
+      return null;
+    },
+  };
+  function container(...rows) {
+    return {
+      ...target(), id: 'board-container', parentElement: parent, rows, scrollLeft: 0,
+      before(node) { parent.children.splice(parent.children.indexOf(this), 0, node); },
+      querySelector(selector) {
+        if (selector === '#board') return { rows: this.rows };
+        return null;
+      },
+      scrollTo(left, top) { this.scrollLeft = left; this.emit('scroll', { top }); },
+    };
+  }
+  const backlog = header('1', 'Backlog', 4, 0);
+  const doing = header('2', 'Doing', 2, 350);
+  const done = header('3', 'Done', 7, 700);
+  const later = header('1', 'Backlog', 99, 0);
+  const board = container(row(backlog, doing, done), row(later));
+  parent.children.push(board);
+  return { parent, board, row, header, container, notify, MutationObserver, createElement };
+}
+
+test('switcher tracks the first header row as buttons and touch scrolling move the board', () => {
+  const fixture = boardFixture();
+  const { document, Kit } = harness({ board: fixture });
+  const { board, parent } = fixture;
+  Kit.phone.columns(document);
+  const switcher = parent.querySelector('[data-slot="column-switcher"]');
+  assert.ok(switcher, 'Expected a column switcher');
+  assert.deepEqual(parent.children, [switcher, board]);
+  const part = name => switcher.children.flatMap(node => [node, ...node.children]).find(node => node.dataset.part === name);
+  const label = part('label');
+  const count = part('count');
+  const prev = part('prev');
+  const next = part('next');
+  assert.equal(prev.getAttribute('aria-label'), 'Previous column');
+  assert.equal(next.getAttribute('aria-label'), 'Next column');
+  assert.equal(label.textContent, 'Backlog');
+  assert.equal(count.textContent, '4');
+  assert.equal(prev.disabled, true);
+
+  next.click();
+  assert.equal(board.scrollLeft, 350);
+  assert.equal(label.textContent, 'Doing');
+  assert.equal(count.textContent, '2');
+  assert.equal(prev.disabled, false);
+  assert.equal(next.disabled, false);
+
+  board.scrollLeft = 700;
+  board.emit('scroll');
+  assert.equal(label.textContent, 'Done');
+  assert.equal(count.textContent, '7');
+  assert.equal(next.disabled, true);
+  prev.click();
+  assert.equal(board.scrollLeft, 350);
+});
+
+test('switcher skips hidden columns and follows refreshed board headers', () => {
+  const fixture = boardFixture();
+  const { document, Kit } = harness({ board: fixture });
+  const { board, parent, header, row, container, notify } = fixture;
+  Kit.phone.columns(document);
+  const switcher = parent.querySelector('[data-slot="column-switcher"]');
+  assert.ok(switcher, 'Expected a column switcher');
+  const part = name => switcher.children.flatMap(node => [node, ...node.children]).find(node => node.dataset.part === name);
+  const first = header('1', 'Ready', 5, 0);
+  const collapsed = header('2', 'Collapsed', 8, 350, 'board-column-header-collapsed');
+  const hidden = header('3', 'Hidden', 9, 380);
+  hidden.hidden = true;
+  const last = header('4', 'Shipped', 3, 380);
+  board.rows = [row(first, collapsed, hidden, last), row(header('5', 'Later lane', 12, 730))];
+  Kit.phone.columns(document);
+  assert.deepEqual(parent.children, [switcher, board]);
+  assert.equal(part('label').textContent, 'Ready');
+  part('next').click();
+  assert.equal(board.scrollLeft, 380);
+  assert.equal(part('label').textContent, 'Shipped');
+  assert.equal(part('next').disabled, true);
+
+  board.rows = [row(header('1', 'Needs review', 10, 0))];
+  notify(board);
+  assert.equal(part('label').textContent, 'Needs review');
+  assert.equal(part('count').textContent, '10');
+
+  // Kanboard uses a blank sizing row on boards with multiple swimlanes.
+  const sizing = header('1', '', null, 0, 'board-column-header-first');
+  const replacement = container(row(sizing), row(), row(header('1', 'New backlog', 6, 0)));
+  parent.children[1] = replacement;
+  notify(parent);
+  assert.deepEqual(parent.children, [switcher, replacement]);
+  assert.equal(part('label').textContent, 'New backlog');
+  assert.equal(part('count').textContent, '6');
 });
 
 test('Me skips the no-hover name row', () => {

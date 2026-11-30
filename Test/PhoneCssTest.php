@@ -78,6 +78,36 @@ class PhoneCssTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('~#[0-9a-f]{3,8}\b|\brgba?\(~i', implode("\n", $rules[1]));
     }
 
+    public function testBoardSnapsToPhoneWidthColumns(): void
+    {
+        $phone = $this->phoneRules();
+        foreach ([
+            'scroll-snap-type:\s*x mandatory',
+            'max-height:\s*none',
+            'overscroll-behavior-x:\s*contain',
+        ] as $declaration) {
+            $this->assertRule('#board-container', $declaration, $phone);
+        }
+
+        $column = '#board :is(th, td)[class*="board-column-"]';
+        $this->assertRule($column, 'scroll-snap-align:\s*start', $phone);
+        $this->assertRule(
+            $column,
+            'min-width:\s*' . preg_quote('calc(100vw - 2rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))', '~'),
+            $phone
+        );
+    }
+
+    public function testColumnSwitcherIsHiddenOutsideThePhoneQuery(): void
+    {
+        $desktop = preg_replace(self::PHONE_QUERY, '', $this->css);
+        $this->assertRule('[data-slot="column-switcher"]', 'display:\s*none', $desktop);
+        $this->assertDoesNotMatchRegularExpression(
+            $this->rulePattern('[data-slot="column-switcher"]', 'display:(?!\s*none\s*;)[^;]+'),
+            $desktop
+        );
+    }
+
     private function phoneRules(): string
     {
         preg_match_all(self::PHONE_QUERY, $this->css, $matches);
