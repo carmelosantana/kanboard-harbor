@@ -10,6 +10,8 @@ use Kanboard\Plugin\Harbor\Assets\ModuleLoader;
 use Kanboard\Plugin\Harbor\Controller\SubtaskStatusController;
 use Kanboard\Plugin\Harbor\Helper\HarborHelper;
 use Kanboard\Plugin\Harbor\Helper\KitHelper;
+use Kanboard\Plugin\Harbor\Phone\LastProject;
+use Kanboard\Plugin\Harbor\Phone\PhoneTabs;
 use Kanboard\Plugin\Harbor\Theme\PresetRegistry;
 use Kanboard\Plugin\Harbor\Theme\TemplateChain;
 use Kanboard\Plugin\Harbor\Theme\ThemeColors;
@@ -74,6 +76,7 @@ class Plugin extends Base
         // Hook into template overrides
         $this->hookTemplates();
         $this->hook->on('template:config:sidebar', ['template' => 'Harbor:config/sidebar']);
+        $this->template->hook->attachCallable('template:layout:bottom', 'Harbor:kit/tab_bar', $this->phoneTabContext(...));
         $this->template->hook->attach('template:subtask:table:header:before-timetracking', 'Harbor:subtask/row_actions', ['header' => true]);
         $this->template->hook->attachCallable(
             'template:subtask:table:rows',
@@ -90,6 +93,44 @@ class Plugin extends Base
         
         // Add custom routes
         $this->addRoutes();
+    }
+
+    private function phoneTabContext(): array
+    {
+        if (!$this->userSession->isLogged()) {
+            return ['signedIn' => false];
+        }
+
+        $controller = $this->router->getController();
+        $active = match ($controller) {
+            'DashboardController' => 'dashboard',
+            'ProjectListController', 'BoardViewController', 'ProjectOverviewController',
+            'TaskListController', 'TaskViewController' => 'boards',
+            'SearchController' => 'search',
+            'TaskCreationController' => 'new',
+            'UserViewController' => 'me',
+            default => null,
+        };
+        $userId = $this->userSession->getId();
+        $projectId = $this->request->getIntegerParam('project_id');
+        $lastProject = new LastProject($this->container);
+        if ($projectId > 0 && in_array($controller, [
+            'BoardViewController', 'TaskViewController', 'ProjectOverviewController',
+        ], true)) {
+            $lastProject->remember($userId, $projectId);
+        }
+
+        $lastProjectId = $projectId === 0 ? $lastProject->usable($userId) : 0;
+        return [
+            'signedIn' => true,
+            'active' => $active,
+            'projectId' => $projectId,
+            'lastProjectId' => $lastProjectId,
+            'projects' => $projectId === 0 && $lastProjectId === 0
+                ? $this->projectUserRoleModel->getActiveProjectsByUser($userId)
+                : [],
+            'apps' => PhoneTabs::fromHook($this->hook, $this->logger)->all(),
+        ];
     }
 
     private function subtaskActions(): array

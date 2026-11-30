@@ -1,0 +1,233 @@
+<?php
+
+require_once 'tests/units/Base.php';
+
+use Kanboard\Core\Http\Request;
+use Kanboard\Core\Security\Role;
+use Kanboard\Plugin\Harbor\Plugin;
+use KanboardTests\units\Base;
+
+class TabBarTemplateTest extends Base
+{
+    private const BAR = '//nav[@data-slot="tab-bar"]';
+    private const TABS = self::BAR . '/*[@data-slot="tab"]';
+    private const NEW_SHEET = '//div[@id="harbor-phone-new"][@data-slot="phone-sheet"][@hidden]';
+    private const ME_SHEET = '//div[@id="harbor-phone-me"][@data-slot="phone-sheet"][@hidden]';
+
+    public function testSignedInLayoutRendersCoreTabsInOrder(): void
+    {
+        $dom = $this->render();
+        $this->assertSame(1, $dom->query(self::BAR . '[@aria-label="Main"]')->length);
+        $this->assertSame(1, $dom->query(self::BAR)->length);
+        $this->assertCoreTabs($dom);
+
+        foreach ([
+            'dashboard' => ['DashboardController', 'show'],
+            'boards' => ['ProjectListController', 'show'],
+            'search' => ['SearchController', 'index'],
+        ] as $id => [$controller, $action]) {
+            $link = $dom->query(self::TABS . '[@data-tab="' . $id . '"][self::a]')->item(0);
+            $this->assertInstanceOf(DOMElement::class, $link);
+            $this->assertTarget($link, $controller, $action);
+        }
+
+        $this->assertSame(1, $dom->query(self::TABS . '[@data-tab="me"][self::button]'
+            . '[@aria-controls="harbor-phone-me"][@aria-haspopup="dialog"]')->length);
+        $this->assertSame(1, $dom->query(self::ME_SHEET . '/ul[@data-part="menu"][not(*)]')->length);
+        $this->assertSame(0, $dom->query(self::ME_SHEET . '/h2[normalize-space(.)="Apps"]')->length);
+        $this->assertSame(0, $dom->query(self::ME_SHEET . '/ul[@data-part="apps"]')->length);
+    }
+
+    public function testGuestLayoutOmitsTheTabBar(): void
+    {
+        (new Plugin($this->container))->initialize();
+        $template = $this->container['template'];
+        $args = $this->layoutArgs(true);
+        // Exercise the bottom hook without the full header, which requires a session.
+        $args['content_for_layout'] .= $template->hook->render('template:layout:bottom');
+        $dom = $this->parse($template->render('layout', $args));
+
+        $this->assertSame(0, $dom->query(self::BAR)->length);
+    }
+
+    public function testNoLayoutPageOmitsTheTabBar(): void
+    {
+        $this->assertSame(0, $this->render(noLayout: true)->query(self::BAR)->length);
+    }
+
+    public function testNewUsesTheCurrentProjectBeforeTheRememberedProject(): void
+    {
+        $current = $this->createProject('Current project');
+        $remembered = $this->createProject('Remembered project');
+        $this->container['userMetadataModel']->save(1, ['harbor_last_project' => $remembered]);
+        $dom = $this->render('BoardViewController', $current);
+
+        $this->assertTarget($this->newLink($dom), 'TaskCreationController', 'show', ['project_id' => (string) $current]);
+    }
+
+    public function testNewUsesARecheckingModalRouteWithoutProjectContext(): void
+    {
+        $id = $this->createProject('Remembered project');
+        $this->container['userMetadataModel']->save(1, ['harbor_last_project' => $id]);
+        $dom = $this->render('SearchController');
+
+        $link = $this->newLink($dom);
+        $this->assertTarget($link, 'PhoneController', 'newTask', ['plugin' => 'Harbor']);
+        $this->assertArrayNotHasKey('project_id', $this->queryParams($link));
+    }
+
+    /** @dataProvider unusableProjectStates */
+    public function testNewOffersTheProjectPickerWhenTheRememberedProjectIsUnusable(string $state): void
+    {
+        $available = $this->createProject('Available <project>');
+        $this->container['projectModel']->disable($this->createProject('Another disabled project'));
+        if ($state !== 'unset') {
+            $stale = $this->createProject('Previously visited');
+            $this->container['userMetadataModel']->save(1, ['harbor_last_project' => $stale]);
+            match ($state) {
+                'removed' => $this->container['projectModel']->remove($stale),
+                'disabled' => $this->container['projectModel']->disable($stale),
+                'access lost' => $this->container['projectUserRoleModel']->removeUser($stale, 1),
+            };
+        }
+        $dom = $this->render();
+
+        $this->assertSame(1, $dom->query(self::TABS . '[@data-tab="new"][self::button]'
+            . '[@aria-controls="harbor-phone-new"]')->length);
+        $this->assertSame(1, $dom->query(self::NEW_SHEET . '/h2[normalize-space(.)="New task in"]')->length);
+        $links = $dom->query(self::NEW_SHEET . '/ul[@data-part="projects"]/li/a');
+        $this->assertSame(1, $links->length);
+        $this->assertSame('Available <project>', trim($links->item(0)->textContent));
+        $this->assertTarget($links->item(0), 'TaskCreationController', 'show', ['project_id' => (string) $available]);
+    }
+
+    public static function unusableProjectStates(): array
+    {
+        return [['unset'], ['removed'], ['disabled'], ['access lost']];
+    }
+
+    /** @dataProvider activeTabRoutes */
+    public function testOnlyTheMappedTabIsCurrent(string $controller, ?string $id): void
+    {
+        $dom = $this->render($controller);
+        $this->assertSame(1, $dom->query(self::BAR)->length);
+        $current = $dom->query(self::TABS . '[@aria-current="page"]');
+        $this->assertSame($id === null ? 0 : 1, $current->length);
+        if ($id !== null) {
+            $this->assertSame($id, $current->item(0)->getAttribute('data-tab'));
+        }
+    }
+
+    public static function activeTabRoutes(): array
+    {
+        return [
+            ['DashboardController', 'dashboard'],
+            ['ProjectListController', 'boards'],
+            ['BoardViewController', 'boards'],
+            ['ProjectOverviewController', 'boards'],
+            ['TaskListController', 'boards'],
+            ['TaskViewController', 'boards'],
+            ['SearchController', 'search'],
+            ['TaskCreationController', 'new'],
+            ['UserViewController', 'me'],
+            ['ConfigController', null],
+        ];
+    }
+
+    public function testPluginAppsAreEscapedAndLeaveCoreTabsUnchanged(): void
+    {
+        $this->container['hook']->on('harbor:phone:tabs', static fn () => [
+            'id' => 'chat', 'label' => '<b>Chat</b>', 'icon' => 'comments', 'url' => '?controller=X', 'order' => 5,
+        ]);
+        $dom = $this->render();
+
+        $this->assertCoreTabs($dom);
+        $this->assertSame(1, $dom->query(self::ME_SHEET . '/h2[normalize-space(.)="Apps"]')->length);
+        $links = $dom->query(self::ME_SHEET . '/ul[@data-part="apps"]/li/a[@href="?controller=X"]');
+        $this->assertSame(1, $links->length);
+        $this->assertSame('<b>Chat</b>', trim($links->item(0)->textContent));
+        $this->assertSame(0, $dom->query('.//b', $links->item(0))->length);
+        $this->assertSame(1, $dom->query('.//i[contains(concat(" ", @class, " "), " fa-comments ")]', $links->item(0))->length);
+    }
+
+    public function testCoreViewportIsPreserved(): void
+    {
+        $viewport = '//meta[@name="viewport"]';
+        $core = $this->parse($this->container['template']->render('layout', $this->layoutArgs(true)));
+        $actual = $this->render()->query($viewport);
+
+        $this->assertSame(1, $actual->length);
+        $this->assertSame($core->query($viewport)->item(0)->getAttribute('content'), $actual->item(0)->getAttribute('content'));
+    }
+
+    private function assertCoreTabs(DOMXPath $dom): void
+    {
+        $ids = $labels = [];
+        foreach ($dom->query(self::TABS) as $tab) {
+            $ids[] = $tab->getAttribute('data-tab');
+            $labels[] = trim($tab->textContent);
+        }
+        $this->assertSame(['dashboard', 'boards', 'search', 'new', 'me'], $ids);
+        $this->assertSame(['Dashboard', 'Boards', 'Search', 'New', 'Me'], $labels);
+    }
+
+    private function newLink(DOMXPath $dom): DOMElement
+    {
+        $links = $dom->query(self::TABS . '[@data-tab="new"][self::a]'
+            . '[contains(concat(" ", @class, " "), " js-modal-large ")]');
+        $this->assertSame(1, $links->length);
+
+        return $links->item(0);
+    }
+
+    private function assertTarget(DOMElement $link, string $controller, string $action, array $params = []): void
+    {
+        $query = $this->queryParams($link);
+        foreach (['controller' => $controller, 'action' => $action] + $params as $key => $value) {
+            $this->assertSame($value, $query[$key] ?? null);
+        }
+    }
+
+    private function queryParams(DOMElement $link): array
+    {
+        parse_str(parse_url($link->getAttribute('href'), PHP_URL_QUERY) ?? '', $query);
+        return $query;
+    }
+
+    private function createProject(string $name): int
+    {
+        $id = $this->container['projectModel']->create(['name' => $name]);
+        $this->container['projectUserRoleModel']->addUser($id, 1, Role::PROJECT_MEMBER);
+        return $id;
+    }
+
+    private function render(
+        string $controller = 'DashboardController',
+        int $projectId = 0,
+        bool $noLayout = false
+    ): DOMXPath {
+        $user = $this->container['userModel']->getById(1);
+        $user['role'] = Role::APP_USER;
+        $this->container['userSession']->initialize($user);
+        unset($this->container['request']);
+        $this->container['request'] = new Request($this->container, ['PHP_SELF' => '/index.php'], [
+            'controller' => $controller, 'project_id' => $projectId,
+        ]);
+        $this->container['router']->dispatch();
+        (new Plugin($this->container))->initialize();
+
+        return $this->parse($this->container['template']->render('layout', $this->layoutArgs($noLayout)));
+    }
+
+    private function layoutArgs(bool $noLayout): array
+    {
+        return ['title' => 'Page', 'content_for_layout' => '<main>Page content</main>', 'no_layout' => $noLayout];
+    }
+
+    private function parse(string $html): DOMXPath
+    {
+        $document = new DOMDocument();
+        $document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        return new DOMXPath($document);
+    }
+}
