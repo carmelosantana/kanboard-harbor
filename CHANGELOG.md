@@ -5,6 +5,15 @@ All notable changes to Harbor (formerly ShadcnTheme) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.5.0 — Unreleased
+
+### Added
+
+- Added phone layouts for the dashboard, board, task view, quick task creation, search, sign-in and two-factor authentication at 640 px and below. Boards show one column at a time with a switcher for the column name and task count.
+- Added a safe-area-aware bottom tab bar with Dashboard, Boards, Search, New and Me. New opens quick task creation in the current or last-used project when permitted, with a project picker as a fallback. Plugins can add links to Me → Apps through `harbor:phone:tabs`.
+- Added the `harborTheme` service and `harbor` template helper for reading the active preset's light and dark background colours in lowercase hex.
+- Documented the phone kit and added static examples to the style guide.
+
 ## 2.4.1 — 2026-11-30
 
 - A stored secret's entry collapses only after `kit-settings.js` binds the settings page (`data-bound`), so without JavaScript a stored key can still be replaced.

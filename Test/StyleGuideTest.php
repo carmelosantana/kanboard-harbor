@@ -56,6 +56,17 @@ class StyleGuideTest extends Base
             ] as $slot) {
                 $this->assertGreaterThan(0, $xpath->query("//section//*[@data-slot='$slot']")->length, $slot);
             }
+            $preview = $xpath->query("//section[@id='style-guide-phone']/iframe/@srcdoc")->item(0);
+            $this->assertNotNull($preview, 'tab-bar phone preview');
+            $phone = new DOMDocument();
+            $phone->loadHTML($preview->nodeValue, LIBXML_NOERROR | LIBXML_NOWARNING);
+            $phoneXPath = new DOMXPath($phone);
+            foreach (['tab-bar', 'tab', 'phone-sheet', 'column-switcher'] as $slot) {
+                $this->assertGreaterThan(0, $phoneXPath->query("//section//*[@data-slot='$slot']")->length, $slot);
+            }
+            $this->assertSame(2, $phoneXPath->query("//*[@data-slot='phone-sheet']")->length);
+            $this->assertSame(1, $phoneXPath->query("//nav[@data-slot='tab-bar'][@aria-label='Example tab bar']")->length);
+            $this->assertSame(1, $xpath->query("//nav[@data-slot='tab-bar'][@aria-label='Main']")->length);
             foreach (['self', 'other'] as $from) {
                 $this->assertGreaterThan(0, $xpath->query(
                     "//section//*[@data-slot='chat-thread']//*[@data-slot='chat-message'][@data-from='$from']"

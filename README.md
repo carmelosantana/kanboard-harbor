@@ -63,6 +63,7 @@ The optional `states_from` map supplies the state names Harbor evaluates against
 | `media` | Media grids and strips, media cards, the hero, and the pager (CSS only; write the contract markup yourself). |
 | `panes` | Resizable source, list and reader panes with keyboard navigation, responsive layouts, and view preferences. |
 | `settings` | Split and indexed admin settings layouts, field widths, validation, and a shared save bar. |
+| `phone` | Phone layouts for core pages, bottom navigation, a board column switcher, and a plugin hook for the Me sheet. See the [phone kit guide](docs/phone-kit.md). |
 
 Request surface assets from `initialize()` with a `kit:modules` listener. Return module names for
 the routes that render those components and an empty array elsewhere. Core controllers have a
