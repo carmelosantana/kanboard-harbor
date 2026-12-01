@@ -39,6 +39,15 @@ class SettingsCssTest extends TestCase
         $this->assertDeclaration(self::CONTROL . ' select', 'width', $calc . '2rem\)');
     }
 
+    public function testLongSelectOptionsNeverWidenTheControl(): void
+    {
+        // WebKit sizes a select to its longest option; on a 390px phone Chicane's units select widened the page by 77px.
+        $this->assertDeclaration('[data-slot="setting"] > [data-part="control"]', 'grid-template-columns', 'minmax\(0,\s*1fr\)\s*;');
+        $select = self::CONTROL . ' select';
+        $this->assertDeclaration($select, 'min-width', '0\s*;');
+        $this->assertDeclaration($select, 'max-width', '100%\s*;');
+    }
+
     public function testSectionHeaderResetsAppHeaderStyles(): void
     {
         $header = '[data-slot="settings-section"] > header';
