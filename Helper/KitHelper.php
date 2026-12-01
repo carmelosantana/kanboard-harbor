@@ -287,7 +287,7 @@ class KitHelper extends Base
     public function itemList(array $items, int|string|null $selected = null): string
     {
         $items = array_values($items);
-        $selectedIndex = null;
+        $selectedIndex = $selected === null ? 0 : null;
         foreach ($items as $index => $item) {
             if (!is_array($item) || !self::isPaneId($item['id'] ?? null)) {
                 throw new InvalidArgumentException('Pane items need an id.');
@@ -307,9 +307,9 @@ class KitHelper extends Base
             }
         }
 
-        $selectedIndex ??= 0;
+        $tabStopIndex = $selectedIndex ?? 0;
         $escapeUrl = $this->escapePaneUrl(...);
-        return $this->template->render('Harbor:kit/pane_item_list', compact('items', 'selectedIndex', 'escapeUrl'));
+        return $this->template->render('Harbor:kit/pane_item_list', compact('items', 'selectedIndex', 'tabStopIndex', 'escapeUrl'));
     }
 
     public function statusBar(string $text = '', array $preferences = Preferences::MAIL, array $locks = [], string $navId = ''): string

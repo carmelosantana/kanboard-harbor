@@ -6,7 +6,8 @@
         <?php foreach ($items as $index => $item): ?>
             <?php $unread = !empty($item['unread']); ?>
             <li data-slot="item-row" role="option" data-item-id="<?= $this->text->e($item['id']) ?>"
-                tabindex="<?= $index === $selectedIndex ? '0' : '-1' ?>" aria-selected="<?= $index === $selectedIndex ? 'true' : 'false' ?>"
+                tabindex="<?= $index === $tabStopIndex ? '0' : '-1' ?>"
+                <?php if ($selectedIndex !== null): ?>aria-selected="<?= $index === $selectedIndex ? 'true' : 'false' ?>"<?php endif ?>
                 data-state="<?= $unread ? 'unread' : 'read' ?>">
                 <span class="dot" aria-hidden="true"></span>
                 <span class="from"><?= $this->text->e($item['meta'] ?? '') ?></span>

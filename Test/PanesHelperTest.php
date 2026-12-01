@@ -214,12 +214,24 @@ class PanesHelperTest extends Base
         $items = [['id' => 1], ['id' => 2], ['id' => 3]];
         $rows = '//*[@data-slot="item-row"]';
 
-        foreach ([['3', '3'], [null, '1'], [99, '1']] as [$selected, $expected]) {
+        foreach ([['3', '3'], [null, '1']] as [$selected, $expected]) {
             $data = $selected === null ? compact('items') : compact('items', 'selected');
             $xpath = $this->xpath($this->mail($data));
             $this->assertSame($expected, $xpath->evaluate("string({$rows}[@aria-selected='true'][@tabindex='0']/@data-item-id)"));
             $this->assertSame(2.0, $xpath->evaluate("count({$rows}[@aria-selected='false'][@tabindex='-1'])"));
         }
+    }
+
+    public function testSelectedItemOutsideTheListLeavesOnlyTheFirstRowTabbable(): void
+    {
+        $items = [['id' => 1], ['id' => 2], ['id' => 3]];
+        $xpath = $this->xpath($this->mail(compact('items') + ['selected' => 99]));
+        $rows = '//*[@data-slot="item-row"]';
+
+        $this->assertFalse($xpath->evaluate("boolean({$rows}[@aria-selected or @aria-current])"));
+        $this->assertSame(1.0, $xpath->evaluate("count({$rows}[@tabindex='0'])"));
+        $this->assertSame('1', $xpath->evaluate("string({$rows}[@tabindex='0']/@data-item-id)"));
+        $this->assertSame(2.0, $xpath->evaluate("count({$rows}[@tabindex='-1'])"));
     }
 
     public function testReadHtmlRendersInTheReaderAndMarksTheItem(): void
