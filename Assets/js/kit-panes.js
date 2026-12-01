@@ -156,15 +156,16 @@
       if (!route || !readerContent) return;
       const url = new URL(route, document.baseURI);
       if (url.origin !== window.location.origin) return;
-      url.searchParams.set('id', row.getAttribute('data-item-id'));
+      const id = row.getAttribute('data-item-id');
+      url.searchParams.set('id', id);
       const version = ++readVersion;
-      readerContent.removeAttribute('data-item-id');
-      readerContent.textContent = '';
       try {
         const response = await window.fetch(url, { mode: 'same-origin', redirect: 'error' });
         if (!response.ok) return;
         const fragment = await response.text();
-        if (version === readVersion) readerContent.innerHTML = fragment;
+        if (version !== readVersion) return;
+        readerContent.innerHTML = fragment;
+        readerContent.setAttribute('data-item-id', id);
       } catch {
         // Keep the reader available for the next selection.
       }

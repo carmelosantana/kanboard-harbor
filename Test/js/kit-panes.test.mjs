@@ -234,6 +234,7 @@ test('clicking an item reads its fragment and Escape returns to the list', async
   await Promise.resolve();
   assert.equal(new URL(requests[0].url).search, '?id=two+%26+three');
   assert.equal(content.innerHTML, '<p>Reader fragment</p>');
+  assert.equal(content.getAttribute('data-item-id'), 'two & three');
   assert.equal(shell.hasAttribute('data-reading'), true);
   key(rows[1], 'Escape');
   assert.equal(shell.hasAttribute('data-reading'), false);
@@ -256,6 +257,18 @@ test('an older read response cannot overwrite the latest selection', async () =>
   await Promise.resolve();
   await Promise.resolve();
   assert.equal(content.innerHTML, 'Newest');
+  assert.equal(content.getAttribute('data-item-id'), 'four');
+});
+
+test('a failed read preserves the displayed reader and its item id', async () => {
+  const { rows, content, dispatch } = loadShell({
+    readerAttributes: { 'data-item-id': 'one' }, readerHtml: '<p>Current item</p>',
+    fetch: async () => ({ ok: false }),
+  });
+  dispatch(rows[1], 'click');
+  await Promise.resolve();
+  assert.equal(content.innerHTML, '<p>Current item</p>');
+  assert.equal(content.getAttribute('data-item-id'), 'one');
 });
 
 const inboxItems = {
@@ -313,14 +326,14 @@ test('initializing with no selected row preserves the off-page server-rendered r
   assert.equal(content.innerHTML, readerHtml);
 });
 
-test('a reader showing a different item is replaced and its server item marker is cleared', async () => {
+test('a reader showing a different item is replaced with the selected item and its id', async () => {
   const { content, requests } = loadShell({ readerAttributes: { 'data-item-id': 'four' } });
   assert.equal(requests.length, 1);
   assert.equal(new URL(requests[0].url).search, '?id=one');
   await Promise.resolve();
   await Promise.resolve();
   assert.equal(content.innerHTML, '<p>Reader fragment</p>');
-  assert.equal(content.hasAttribute('data-item-id'), false);
+  assert.equal(content.getAttribute('data-item-id'), 'one');
 });
 
 test('the back link returns to the list without navigating', () => {
