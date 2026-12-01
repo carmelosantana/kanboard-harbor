@@ -266,6 +266,25 @@ class PhoneCssTest extends TestCase
         }
     }
 
+    public function testProjectViewTabsScrollInOneRow(): void
+    {
+        // Plugins add view tabs (AgentChat, Chicane...), so on a phone the strip scrolls instead of widening the page.
+        $phone = $this->phoneRules();
+        foreach ([
+            'display:\s*flex', 'flex-wrap:\s*nowrap', 'max-width:\s*100%', 'min-width:\s*0', 'overflow-x:\s*auto',
+            'overscroll-behavior-x:\s*contain', 'scrollbar-width:\s*none', 'padding-block:\s*4px',
+        ] as $declaration) {
+            $this->assertRule(':root ul.views', $declaration, $phone);
+        }
+        $this->assertRule(':root ul.views::-webkit-scrollbar', 'display:\s*none', $phone);
+        foreach (['flex:\s*0\s+0\s+auto', 'white-space:\s*nowrap'] as $declaration) {
+            $this->assertRule(':root ul.views li', $declaration, $phone);
+        }
+        $this->assertRule(':root ul.views li a', 'min-height:\s*44px', $phone);
+        $desktop = preg_replace(self::PHONE_QUERY, '', $this->css);
+        $this->assertStringNotContainsString('ul.views', $desktop, 'The strip rules stay inside the phone query');
+    }
+
     private function assertTouchTarget(string $selector, string $css): void
     {
         $this->assertRule($selector, 'min-height:\s*44px', $css);

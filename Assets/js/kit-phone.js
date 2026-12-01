@@ -183,12 +183,20 @@
     }
   }
 
-  Kit.phone = { sheets, columns, labels };
+  // Keep the current view tab visible when the phone strip scrolls.
+  function tabs(root) {
+    const strip = root.querySelector('ul.views');
+    if (!strip || strip.scrollWidth <= strip.clientWidth) return;
+    strip.querySelector('li.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  Kit.phone = { sheets, columns, labels, tabs };
 
   function initialize() {
     Kit.phone.sheets(document);
     Kit.phone.columns(document);
     Kit.phone.labels(document);
+    Kit.phone.tabs(document);
     observeRefresh(document);
   }
 

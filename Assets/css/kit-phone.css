@@ -89,6 +89,35 @@
     display: none;
   }
 
+  /* Plugins add view tabs, so the strip scrolls in one row instead of widening the page. */
+  :root ul.views {
+    display: flex;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    min-width: 0;
+    height: auto;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-block: 4px;
+  }
+
+  :root ul.views::-webkit-scrollbar {
+    display: none;
+  }
+
+  :root ul.views li,
+  :root ul.views li:first-child,
+  :root ul.views li:last-child {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  :root ul.views li a {
+    min-height: 44px;
+  }
+
   .page:has(> #main > #board-container) {
     margin-left: calc(1rem + env(safe-area-inset-left, 0px));
     margin-right: calc(1rem + env(safe-area-inset-right, 0px));

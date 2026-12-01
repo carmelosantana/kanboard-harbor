@@ -375,3 +375,25 @@ test('switcher on a board without a tab bar keeps the glyphs and sets no aria-la
     assert.equal(part(name).textContent, glyph);
   }
 });
+
+test('the active view tab scrolls into view only when the strip overflows', () => {
+  const { document, Kit } = harness();
+  const calls = [];
+  const active = { scrollIntoView: options => calls.push(options) };
+  const strip = { scrollWidth: 444, clientWidth: 390, querySelector: selector => selector === 'li.active' ? active : null };
+  document.querySelector = selector => selector === 'ul.views' ? strip : null;
+  Kit.phone.tabs(document);
+  assert.equal(JSON.stringify(calls), JSON.stringify([{ block: 'nearest', inline: 'nearest' }]));
+
+  strip.scrollWidth = 390;
+  Kit.phone.tabs(document);
+  assert.equal(calls.length, 1, 'no scroll when every tab fits');
+});
+
+test('tabs ignores pages without a view strip or an active tab', () => {
+  const { document, Kit } = harness();
+  document.querySelector = () => null;
+  assert.doesNotThrow(() => Kit.phone.tabs(document));
+  document.querySelector = selector => selector === 'ul.views' ? { scrollWidth: 500, clientWidth: 390, querySelector: () => null } : null;
+  assert.doesNotThrow(() => Kit.phone.tabs(document));
+});

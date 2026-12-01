@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Kept the settings save bar above the phone tab bar.
+- Project view tabs scroll horizontally on phones instead of overflowing the page.
 
 ## 2.5.0 — 2026-12-01
 
