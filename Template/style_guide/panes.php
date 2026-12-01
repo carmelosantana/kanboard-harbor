@@ -1,7 +1,5 @@
 <?php
 
-use Kanboard\Plugin\Harbor\Panes\Preferences;
-
 if (isset($readerItem)):
 ?>
     <div data-slot="reader-header">
@@ -47,11 +45,47 @@ $chatSources = [
         ['id' => 'imani', 'label' => 'Imani Cole'],
     ]],
 ];
+
+$mailSnippet = <<<'PHP'
+$this->kit->paneShell(
+    'style-guide-mail',
+    ['sources' => $mailSources, 'items' => $mailItems, 'read' => $read],
+    ['defaults' => \Kanboard\Plugin\Harbor\Panes\Preferences::MAIL]
+)
+PHP;
+$retroSnippet = <<<'PHP'
+$this->kit->paneShell(
+    'style-guide-retro',
+    ['sources' => $mailSources, 'items' => $mailItems, 'read' => $read],
+    ['defaults' => \Kanboard\Plugin\Harbor\Panes\Preferences::MAIL]
+)
+PHP;
+$chatSnippet = <<<'PHP'
+$this->kit->paneShell(
+    'style-guide-chat',
+    ['sources' => $chatSources, 'items' => $chatItems, 'read' => $read],
+    ['defaults' => \Kanboard\Plugin\Harbor\Panes\Preferences::CHAT]
+)
+PHP;
+
+$mailData = ['sources' => $mailSources, 'items' => $mailItems, 'read' => $read];
+$chatData = ['sources' => $chatSources, 'items' => $chatItems, 'read' => $read];
+$mailOptions = ['defaults' => \Kanboard\Plugin\Harbor\Panes\Preferences::MAIL];
+$chatOptions = ['defaults' => \Kanboard\Plugin\Harbor\Panes\Preferences::CHAT];
+$layouts = [
+    [t('B — Stacked mail'), $mailSnippet, $this->kit->paneShell('style-guide-mail', $mailData, $mailOptions)],
+    [t('D — Stacked mail (single frame only with the Retro preset)'), $retroSnippet, $this->kit->paneShell('style-guide-retro', $mailData, $mailOptions)],
+    [t('F — Chat with the thread closed'), $chatSnippet, $this->kit->paneShell('style-guide-chat', $chatData, $chatOptions)],
+];
 ?>
 <section id="style-guide-panes">
-    <h3><?= e('Panes') ?></h3>
-    <h4><?= e('Mail') ?></h4>
-    <?= $this->kit->paneShell('style-guide-mail', ['sources' => $mailSources, 'items' => $mailItems, 'read' => $read], ['defaults' => Preferences::MAIL]) ?>
-    <h4><?= e('Chat') ?></h4>
-    <?= $this->kit->paneShell('style-guide-chat', ['sources' => $chatSources, 'items' => $chatItems, 'read' => $read], ['defaults' => Preferences::CHAT]) ?>
+    <h3><?= t('Pane layouts') ?></h3>
+    <?php foreach ($layouts as [$caption, $snippet, $shell]): ?>
+        <figure>
+            <figcaption><?= $this->text->e($caption) ?></figcaption>
+            <?= $shell ?>
+            <pre><code><?= $this->text->e($snippet) ?></code></pre>
+            <?= $this->kit->copyButton($snippet) ?>
+        </figure>
+    <?php endforeach ?>
 </section>

@@ -133,25 +133,61 @@ class StyleGuideTest extends Base
         $this->assertDoesNotMatchRegularExpression('/\btabindex\s*=/i', $source);
     }
 
-    public function testStyleGuideRendersSeparateMailAndChatShells(): void
+    public function testPaneLayoutsRenderBDAndFWithCopyableSnippets(): void
     {
         $xpath = $this->renderStyleGuide();
         $sections = $xpath->query("//section[@id='style-guide-panes']");
         $this->assertSame(1, $sections->length);
         $section = $sections->item(0);
-        $shells = ".//*[@data-slot='pane-shell']";
-        $this->assertSame(2, $xpath->query($shells, $section)->length);
-        $mail = $xpath->query($shells . "[@data-layout='stacked'][@data-reader='open']", $section);
-        $chat = $xpath->query($shells . "[@data-layout='columns'][@data-flex='list'][@data-reader='closed']", $section);
-        $this->assertSame(1, $mail->length, 'Mail defaults');
-        $this->assertSame(1, $chat->length, 'Chat defaults');
-        $this->assertSame(0, $xpath->query('//@data-mirror')->length);
+        $this->assertSame('Pane layouts', $xpath->evaluate('normalize-space(./h3)', $section));
+        $figures = $xpath->query('.//figure', $section);
+        $this->assertSame(3, $figures->length);
+        $this->assertSame(3, $xpath->query(".//*[@data-slot='pane-shell']", $section)->length);
+        $this->assertSame(0, $xpath->query('.//@data-mirror', $section)->length);
 
-        foreach ([$mail->item(0), $chat->item(0)] as $shell) {
+        $layouts = [
+            ['B', 'stacked', 'open', 'MAIL'],
+            ['D', 'stacked', 'open', 'MAIL'],
+            ['F', 'columns', 'closed', 'CHAT'],
+        ];
+        foreach ($layouts as $index => [$letter, $layout, $reader, $defaults]) {
+            $figure = $figures->item($index);
+            $caption = $xpath->evaluate('normalize-space(./figcaption)', $figure);
+            $this->assertStringStartsWith($letter, $caption);
+            if ($letter === 'D') {
+                $this->assertStringContainsString('Retro', $caption);
+            }
+
+            $shells = $xpath->query(".//*[@data-slot='pane-shell']", $figure);
+            $this->assertSame(1, $shells->length, $letter);
+            $shell = $shells->item(0);
+            $this->assertSame($layout, $shell->getAttribute('data-layout'), $letter);
+            $this->assertSame($reader, $shell->getAttribute('data-reader'), $letter);
+            if ($letter === 'F') {
+                $this->assertSame('list', $shell->getAttribute('data-flex'));
+            } else {
+                $this->assertSame(1, $xpath->query(".//*[@data-slot='item-row'][@data-item-id='2']", $shell)->length);
+            }
+            $this->assertSame(3, $xpath->query(".//*[@data-slot='pane']", $shell)->length, $letter);
+            $this->assertGreaterThan(0, $xpath->query(".//a[@data-slot='source-item'][@href='#']", $shell)->length);
             parse_str((string) parse_url($shell->getAttribute('data-read-url'), PHP_URL_QUERY), $route);
             $this->assertSame('pane-read', $route['sample'] ?? null);
+
+            $pre = $xpath->query('.//pre', $figure);
+            $buttons = $xpath->query(".//*[@data-slot='copy-button']", $figure);
+            $this->assertSame(1, $pre->length, $letter);
+            $this->assertSame(1, $buttons->length, $letter);
+            $snippet = $pre->item(0)->textContent;
+            $this->assertSame($snippet, $buttons->item(0)->getAttribute('data-copy'), $letter);
+            $this->assertStringContainsString('$this->kit->paneShell(', $snippet);
+            $this->assertStringContainsString('Preferences::' . $defaults, $snippet);
+            $this->assertStringEndsWith(')', $snippet);
+            foreach (token_get_all('<?php ' . $snippet) as $token) {
+                if (is_array($token)) {
+                    $this->assertNotContains($token[0], [T_BAD_CHARACTER, T_CLOSE_TAG], $letter);
+                }
+            }
         }
-        $this->assertSame(1, $xpath->query(".//*[@data-slot='item-row'][@data-item-id='2']", $mail->item(0))->length);
     }
 
     public function testStyleGuidePaneSampleReturnsAReaderFragment(): void
