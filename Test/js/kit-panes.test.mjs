@@ -91,7 +91,7 @@ function loadShell(options = {}) {
   const navToggle = element({ 'data-nav-toggle': '', 'aria-expanded': 'false' }, shell, 'button');
   const sourceLink = options.itemUrls ? element({ href: '?source=2' }, panes.nav, 'a') : null;
   readerBack.hidden = true;
-  content.innerHTML = 'Select an item to read';
+  content.innerHTML = options.readerHtml ?? 'Select an item to read';
   const menu = element({ 'data-slot': 'view-menu' }, shell);
   const toggle = element({ 'data-view-toggle': '' }, shell);
   menu.hidden = true;
@@ -267,10 +267,25 @@ test('clicking an item link selects the row without navigating', () => {
   const { itemLinks, rows, requests, dispatch } = loadShell({
     ...inboxItems, attributes: { 'data-reader': 'closed' },
   });
-  assert.equal(dispatch(itemLinks[1], 'click').defaultPrevented, true);
+  assert.equal(dispatch(itemLinks[1], 'click', { button: 0 }).defaultPrevented, true);
   assert.equal(rows[1].getAttribute('aria-selected'), 'true');
   assert.equal(requests.length, 1);
   assert.equal(new URL(requests[0].url).search, '?id=7');
+});
+
+test('modified and non-primary item link clicks keep normal navigation', () => {
+  const { itemLinks, rows, requests, dispatch, historyCalls } = loadShell({
+    ...inboxItems, attributes: { 'data-reader': 'closed' },
+  });
+  for (const click of [
+    { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true },
+    { button: 1 }, { button: 2 },
+  ]) {
+    assert.equal(dispatch(itemLinks[1], 'click', click).defaultPrevented, false, JSON.stringify(click));
+  }
+  assert.equal(rows[1].getAttribute('aria-selected'), 'false');
+  assert.equal(requests.length, 0);
+  assert.deepEqual(historyCalls, []);
 });
 
 test('item links leave the tab order and F6 focuses the roving row', () => {
@@ -286,6 +301,16 @@ test('a server-rendered reader is not fetched again when its item matches', () =
   const { content, requests } = loadShell({ readerAttributes: { 'data-item-id': 'one' } });
   assert.equal(requests.length, 0);
   assert.equal(content.getAttribute('data-item-id'), 'one');
+});
+
+test('initializing with no selected row preserves the off-page server-rendered reader', () => {
+  const readerHtml = '<p>Off-page activity</p>';
+  const { content, requests } = loadShell({
+    ...inboxItems, selectedIndex: -1, readerAttributes: { 'data-item-id': '9' }, readerHtml,
+  });
+  assert.equal(requests.length, 0);
+  assert.equal(content.getAttribute('data-item-id'), '9');
+  assert.equal(content.innerHTML, readerHtml);
 });
 
 test('a reader showing a different item is replaced and its server item marker is cleared', async () => {

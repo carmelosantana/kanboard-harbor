@@ -300,7 +300,10 @@
     itemList?.addEventListener('click', event => {
       const row = event.target.closest(rowSelector);
       if (!row) return;
-      if (event.target.closest(itemLinkSelector)) event.preventDefault();
+      if (event.target.closest(itemLinkSelector)) {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || (event.button ?? 0) !== 0) return;
+        event.preventDefault();
+      }
       selectRow(row, true);
     });
     itemList?.addEventListener('keydown', event => {
