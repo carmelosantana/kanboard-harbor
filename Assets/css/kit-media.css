@@ -1,7 +1,7 @@
 /*
  * Harbor media module. Styles the frozen data-slot media contract that plugins
  * write in their own templates: media-grid (grid or strip), media-card, the
- * hero stage and the pager. The style guide's Media section shows the markup.
+ * hero stage. The style guide's Media section shows the markup.
  */
 
 [data-slot="media-grid"] {
@@ -152,30 +152,6 @@
 [data-slot="media-hero-body"] > p {
   max-width: 40rem;
   margin: 0 0 var(--space-3, .75rem);
-}
-
-[data-slot="pager"] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: calc(var(--space-2, .5rem) * var(--density, 1));
-  margin-top: var(--space-4, 1rem);
-  color: var(--muted-foreground, #737373);
-  font-size: .875rem;
-}
-
-[data-slot="pager"] > div {
-  display: flex;
-  gap: var(--space-2, .5rem);
-}
-
-[data-slot="pager"] a {
-  padding: var(--space-1, .25rem) var(--space-3, .75rem);
-  border: 1px solid var(--border, #e5e5e5);
-  border-radius: var(--radius, .375rem);
-  color: var(--foreground, #333);
-  text-decoration: none;
 }
 
 @media (max-width: 480px) {

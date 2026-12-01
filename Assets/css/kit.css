@@ -1600,6 +1600,30 @@ code {
   font-variant-numeric: tabular-nums;
 }
 
+[data-slot="pager"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--space-2, .5rem) * var(--density, 1));
+  margin-top: var(--space-4, 1rem);
+  color: var(--muted-foreground, #737373);
+  font-size: .875rem;
+}
+
+[data-slot="pager"] > div {
+  display: flex;
+  gap: var(--space-2, .5rem);
+}
+
+[data-slot="pager"] a {
+  padding: var(--space-1, .25rem) var(--space-3, .75rem);
+  border: 1px solid var(--border, #e5e5e5);
+  border-radius: var(--radius, .375rem);
+  color: var(--foreground, #333);
+  text-decoration: none;
+}
+
 [data-slot="skeleton"] {
   display: grid;
   gap: var(--space-2, .5rem);

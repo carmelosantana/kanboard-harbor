@@ -6,13 +6,13 @@ use KanboardTests\units\Base;
 
 /**
  * Pins kit-media.css to the frozen media markup contract that plugins write
- * in their own templates (grid or strip, card, hero, pager).
+ * in their own templates (grid or strip, card, hero) and the shared pager in kit.css.
  */
 class MediaContractTest extends Base
 {
     private const CONTRACT = [
         'media-grid', 'media-card', 'media-card-link', 'media-card-art', 'media-card-title',
-        'media-card-meta', 'media-card-action', 'media-hero-art', 'media-hero-body', 'pager',
+        'media-card-meta', 'media-card-action', 'media-hero-art', 'media-hero-body',
     ];
     private const SHARED = ['stage', 'pill', 'float'];
 
@@ -118,10 +118,18 @@ class MediaContractTest extends Base
 
     public function testPagerWrapsWithTheRangeAndLinksApart(): void
     {
+        $css = file_get_contents(__DIR__ . '/../Assets/css/kit.css');
+        $this->rules = [];
+        $this->parse(preg_replace('~/\*.*?\*/~s', '', $css), null);
         $pager = $this->rule('[data-slot="pager"]');
         $this->assertSame('flex', $pager['display'] ?? null);
         $this->assertSame('wrap', $pager['flex-wrap'] ?? null);
         $this->assertSame('space-between', $pager['justify-content'] ?? null);
+    }
+
+    public function testMediaStylesUseTheSharedPager(): void
+    {
+        $this->assertStringNotContainsString('[data-slot="pager"]', $this->css);
     }
 
     public function testCardHoverOnlyLiftsTheShadowAndMotionResets(): void

@@ -72,6 +72,38 @@ class PanesCssTest extends TestCase
         $this->assertIconRail($this->mediaRules('max-width: 900px'));
     }
 
+    public function testPanePageFillsTheViewportBelowTheHeader(): void
+    {
+        $page = '[data-slot="pane-page"]';
+        $base = $this->baseRules();
+        $this->assertRule($page, '(?<![\w-])height:\s*calc\(100dvh - var\(--pane-page-offset, 7rem\)\)\s*;', $base);
+        $this->assertRule($page, 'min-height:\s*20rem\s*;', $base);
+    }
+
+    public function testPhonePanePageLeavesRoomForTheTabBarAndSafeArea(): void
+    {
+        $page = '[data-slot="pane-page"]';
+        $phone = $this->mediaRules('max-width: 640px');
+        $this->assertRule($page, '(?<![\w-])height:[^;{}]*-\s*var\(--tab-bar-h, 3.5rem\)', $phone);
+        $this->assertRule($page, '(?<![\w-])height:[^;{}]*-\s*env\(safe-area-inset-bottom, 0px\)', $phone);
+    }
+
+    public function testSourcesBackControlAppearsOnlyInPhoneLayouts(): void
+    {
+        $back = '[data-slot="pane-shell"] [data-sources-back]';
+        $this->assertRule($back, 'display:\s*none\s*;', $this->baseRules());
+        $this->assertRule($back, 'display:\s*inline-grid\s*;', $this->mediaRules('max-width: 640px'));
+        $this->assertRule($back, 'display:\s*inline-grid\s*;', $this->conditionalRules('container pane-shell', 'max-width: 640px'));
+    }
+
+    public function testItemLinkInheritsRowColorWithoutAnUnderline(): void
+    {
+        $link = '[data-slot="item-row"] [data-item-link]';
+        $base = $this->baseRules();
+        $this->assertRule($link, 'color:\s*inherit\s*;', $base);
+        $this->assertRule($link, 'text-decoration:\s*none\s*;', $base);
+    }
+
     public function testPhoneShowsOnePaneAtATime(): void
     {
         $this->assertSinglePane($this->mediaRules('max-width: 640px'));
@@ -123,6 +155,11 @@ class PanesCssTest extends TestCase
         foreach (['.menu-item', 'data-slot="connect"', '.connect-inner'] as $selector) {
             $this->assertStringNotContainsString($selector, $this->css);
         }
+    }
+
+    private function baseRules(): string
+    {
+        return preg_replace('~@(?:media|container)\b[^{]+\{(?:[^{}]|\{[^{}]*\})*\}~', '', $this->css);
     }
 
     private function mediaRules(string $condition): string
