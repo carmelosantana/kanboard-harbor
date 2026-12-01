@@ -157,8 +157,10 @@ class KitHelper extends Base
     }
 
     /**
-     * @param array{sources?: array, items?: array, read?: string} $data
+     * @param array{sources?: array, items?: array, read?: string, selected?: int|string, readHtml?: string,
+     *     pager?: array{range: string, prev?: ?string, next?: ?string}} $data readHtml is trusted template HTML.
      * @param array{defaults?: array, locks?: list<string>, flex?: string, saveUrl?: string, readUrl?: string,
+     *     backUrl?: string, sourcesUrl?: string, pane?: 'sources'|'list'|'reader',
      *     appBar?: array{title?: string, actions?: list<array{label: string, url: string}>}} $options
      */
     public function paneShell(string $view, array $data, array $options = []): string
@@ -190,6 +192,19 @@ class KitHelper extends Base
         }
         $appTitle = trim($appTitle);
 
+        $pane = $options['pane'] ?? 'list';
+        if (!in_array($pane, ['sources', 'list', 'reader'], true)) {
+            throw new InvalidArgumentException('Invalid phone pane.');
+        }
+        $selected = $data['selected'] ?? null;
+        $readHtml = $data['readHtml'] ?? null;
+        if ($selected !== null && !self::isPaneId($selected)) {
+            throw new InvalidArgumentException('A pane selection requires an item id.');
+        }
+        if ($readHtml !== null && (!is_string($readHtml) || $selected === null)) {
+            throw new InvalidArgumentException('Pane reader HTML requires a selected item id.');
+        }
+
         $defaults = array_replace(
             Preferences::MAIL,
             $options['defaults'] ?? [],
@@ -204,22 +219,48 @@ class KitHelper extends Base
         $id = uniqid('harbor-panes-');
         $sources = $this->sourceList($data['sources'] ?? []);
         $itemList = $data['items'] ?? [];
-        $items = $this->itemList($itemList);
+        $items = $this->itemList($itemList, $selected);
+        $listHeader = $this->paneHeader(t('Items'), 'list', ['sources' => $options['sourcesUrl'] ?? null]);
+        $readerHeader = $this->paneHeader(t('Reading pane'), 'reader', ['back' => $options['backUrl'] ?? null]);
+        $pagerData = $data['pager'] ?? null;
+        $pager = '';
+        if ($pagerData !== null) {
+            if (!is_array($pagerData) || !is_string($pagerData['range'] ?? null)) {
+                throw new InvalidArgumentException('A pane pager requires range text.');
+            }
+            $pager = $this->pager($pagerData['range'], $pagerData['prev'] ?? null, $pagerData['next'] ?? null);
+        }
         $status = $this->statusBar(t('%d items', count($itemList)), $preferences, $locks, $id . '-nav');
+        $escapeUrl = $this->escapePaneUrl(...);
 
         return $this->template->render('Harbor:kit/pane_shell', compact(
             'id', 'view', 'readUrl', 'saveUrl', 'resetUrl', 'csrf', 'preferences', 'locks',
-            'appTitle', 'appActions', 'sources', 'items', 'status'
+            'appTitle', 'appActions', 'sources', 'items', 'status', 'pane', 'selected', 'readHtml',
+            'listHeader', 'readerHeader', 'pager', 'escapeUrl'
         ));
     }
 
-    public function paneHeader(string $title, string $pane = ''): string
+    /** @param array{back?: ?string, sources?: ?string} $links */
+    public function paneHeader(string $title, string $pane = '', array $links = []): string
     {
-        return $this->template->render('Harbor:kit/pane_header', compact('title', 'pane'));
+        $backUrl = $this->paneUrl($links['back'] ?? null);
+        $sourcesUrl = $this->paneUrl($links['sources'] ?? null);
+        $escapeUrl = $this->escapePaneUrl(...);
+
+        return $this->template->render('Harbor:kit/pane_header', compact('title', 'pane', 'backUrl', 'sourcesUrl', 'escapeUrl'));
+    }
+
+    public function pager(string $range, ?string $prev, ?string $next): string
+    {
+        $prev = $this->paneUrl($prev);
+        $next = $this->paneUrl($next);
+        $escapeUrl = $this->escapePaneUrl(...);
+
+        return $this->template->render('Harbor:kit/pager', compact('range', 'prev', 'next', 'escapeUrl'));
     }
 
     /**
-     * @param list<array{group?: string, label?: string, items: list<array{id: int|string, label: string, icon?: string, count?: int, current?: bool, unread?: bool}>}> $groups
+     * @param list<array{group?: string, label?: string, items: list<array{id: int|string, label: string, url?: string, icon?: string, count?: int, current?: bool, unread?: bool}>}> $groups
      */
     public function sourceList(array $groups): string
     {
@@ -228,23 +269,27 @@ class KitHelper extends Base
                 throw new InvalidArgumentException('Invalid pane source group.');
             }
             foreach ($group['items'] as $source) {
-                if (!is_array($source) || !self::hasPaneId($source) || !is_string($source['label'] ?? null)
+                if (!is_array($source) || !self::isPaneId($source['id'] ?? null) || !is_string($source['label'] ?? null)
                     || !is_string($source['icon'] ?? '') || !is_int($source['count'] ?? 0)) {
                     throw new InvalidArgumentException('Invalid pane source.');
                 }
+                $this->paneUrl($source['url'] ?? null);
             }
         }
 
-        return $this->template->render('Harbor:kit/pane_source_list', compact('groups'));
+        $escapeUrl = $this->escapePaneUrl(...);
+        return $this->template->render('Harbor:kit/pane_source_list', compact('groups', 'escapeUrl'));
     }
 
     /**
-     * @param array<array{id: int|string, title?: string, meta?: string, snippet?: string, date?: string, unread?: bool, tags?: list<string>}> $items
+     * @param array<array{id: int|string, url?: string, title?: string, meta?: string, snippet?: string, date?: string, unread?: bool, tags?: list<string>}> $items
      */
-    public function itemList(array $items): string
+    public function itemList(array $items, int|string|null $selected = null): string
     {
-        foreach ($items as $item) {
-            if (!is_array($item) || !self::hasPaneId($item)) {
+        $items = array_values($items);
+        $selectedIndex = null;
+        foreach ($items as $index => $item) {
+            if (!is_array($item) || !self::isPaneId($item['id'] ?? null)) {
                 throw new InvalidArgumentException('Pane items need an id.');
             }
             foreach (['title', 'meta', 'snippet', 'date'] as $field) {
@@ -256,10 +301,15 @@ class KitHelper extends Base
             if (!is_array($tags) || $tags !== array_filter($tags, 'is_string')) {
                 throw new InvalidArgumentException('Pane item tags must be strings.');
             }
+            $this->paneUrl($item['url'] ?? null);
+            if ($selectedIndex === null && (string) $selected === (string) $item['id']) {
+                $selectedIndex = $index;
+            }
         }
-        $items = array_values($items);
 
-        return $this->template->render('Harbor:kit/pane_item_list', compact('items'));
+        $selectedIndex ??= 0;
+        $escapeUrl = $this->escapePaneUrl(...);
+        return $this->template->render('Harbor:kit/pane_item_list', compact('items', 'selectedIndex', 'escapeUrl'));
     }
 
     public function statusBar(string $text = '', array $preferences = Preferences::MAIL, array $locks = [], string $navId = ''): string
@@ -268,10 +318,24 @@ class KitHelper extends Base
         return $this->template->render('Harbor:kit/pane_status_bar', compact('text', 'preferences', 'locks', 'menuId', 'navId'));
     }
 
-    private static function hasPaneId(array $entry): bool
+    private static function isPaneId(mixed $id): bool
     {
-        $id = $entry['id'] ?? null;
         return is_int($id) || (is_string($id) && trim($id) !== '');
+    }
+
+    private function paneUrl(mixed $url): ?string
+    {
+        if ($url !== null && (!is_string($url) || $this->actionUrl($url) === null)) {
+            throw new InvalidArgumentException('Pane links require local URLs.');
+        }
+
+        return $url;
+    }
+
+    private function escapePaneUrl(string $url): string
+    {
+        // Preserve literal ampersands so the browser reads the URL the helper validated.
+        return $this->helper->text->e(str_replace('&', '&amp;', $url));
     }
 
     /** The body is trusted template HTML. Open the dialog with Kit.typedConfirm(dialog, trigger). */

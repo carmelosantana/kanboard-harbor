@@ -6,7 +6,7 @@
         <?php foreach ($items as $index => $item): ?>
             <?php $unread = !empty($item['unread']); ?>
             <li data-slot="item-row" role="option" data-item-id="<?= $this->text->e($item['id']) ?>"
-                tabindex="<?= $index === 0 ? '0' : '-1' ?>" aria-selected="<?= $index === 0 ? 'true' : 'false' ?>"
+                tabindex="<?= $index === $selectedIndex ? '0' : '-1' ?>" aria-selected="<?= $index === $selectedIndex ? 'true' : 'false' ?>"
                 data-state="<?= $unread ? 'unread' : 'read' ?>">
                 <span class="dot" aria-hidden="true"></span>
                 <span class="from"><?= $this->text->e($item['meta'] ?? '') ?></span>
@@ -14,7 +14,11 @@
                     <?php if ($unread): ?>
                         <span data-slot="visually-hidden"><?= e('Unread') ?> </span>
                     <?php endif ?>
-                    <?= $this->text->e($item['title'] ?? '') ?>
+                    <?php if (isset($item['url'])): ?>
+                        <a data-item-link href="<?= $escapeUrl($item['url']) ?>"><?= $this->text->e($item['title'] ?? '') ?></a>
+                    <?php else: ?>
+                        <?= $this->text->e($item['title'] ?? '') ?>
+                    <?php endif ?>
                     <?php if (!empty($item['tags'])): ?>
                         <span class="flags">
                             <?php foreach ($item['tags'] as $tag): ?>

@@ -6,7 +6,7 @@
         <?php endif ?>
         <?php foreach ($group['items'] as $source): ?>
             <li>
-                <a data-slot="source-item" href="#" data-source-id="<?= $this->text->e($source['id']) ?>"
+                <a data-slot="source-item" href="<?= $escapeUrl($source['url'] ?? '#') ?>" data-source-id="<?= $this->text->e($source['id']) ?>"
                    title="<?= $this->text->e($source['label']) ?>"
                    <?php if (!empty($source['current'])): ?>aria-current="true"<?php endif ?>
                    <?php if (!empty($source['unread'])): ?>data-unread<?php endif ?>>

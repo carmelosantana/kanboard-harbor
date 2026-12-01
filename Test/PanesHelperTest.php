@@ -171,6 +171,143 @@ class PanesHelperTest extends Base
         $this->assertSame($saveUrl, $xpath->evaluate("string($shell/@data-save-url)"));
     }
 
+    public function testSourceUrlRendersAsALinkAndDefaultsToHash(): void
+    {
+        $url = '/harbor/inbox?source=3&page=1';
+        $sources = [['items' => [
+            ['id' => 3, 'label' => 'Project', 'url' => $url],
+            ['id' => 'all', 'label' => 'All activity'],
+        ]]];
+        $xpath = $this->xpath($this->mail(compact('sources')));
+        $links = '//a[@data-slot="source-item"]';
+
+        $this->assertSame($url, $xpath->evaluate("string({$links}[@data-source-id='3']/@href)"));
+        $this->assertSame('#', $xpath->evaluate("string({$links}[@data-source-id='all']/@href)"));
+
+        $sources[0]['items'][0]['url'] = 'https://evil.example/';
+        $this->expectException(InvalidArgumentException::class);
+        $this->mail(compact('sources'));
+    }
+
+    public function testItemUrlRendersAnEscapedItemLink(): void
+    {
+        $url = '/harbor/inbox?item=1&copy;';
+        $items = [
+            ['id' => 1, 'title' => '<b>x</b>', 'url' => $url],
+            ['id' => 2, 'title' => 'Second item'],
+        ];
+        $xpath = $this->xpath($this->mail(compact('items')));
+        $link = '//li[@data-item-id="1"]/span[@class="subject"]/a[@data-item-link]';
+
+        $this->assertSame(1.0, $xpath->evaluate("count($link)"));
+        $this->assertSame($url, $xpath->evaluate("string($link/@href)"));
+        $this->assertSame('<b>x</b>', $xpath->evaluate("string($link)"));
+        $this->assertFalse($xpath->evaluate("boolean($link/b | //li[@data-item-id='2']//a)"));
+
+        $items[0]['url'] = 'https://evil.example/';
+        $this->expectException(InvalidArgumentException::class);
+        $this->mail(compact('items'));
+    }
+
+    public function testSelectedItemIsTheOnlySelectedRowAndTabStop(): void
+    {
+        $items = [['id' => 1], ['id' => 2], ['id' => 3]];
+        $rows = '//*[@data-slot="item-row"]';
+
+        foreach ([['3', '3'], [null, '1'], [99, '1']] as [$selected, $expected]) {
+            $data = $selected === null ? compact('items') : compact('items', 'selected');
+            $xpath = $this->xpath($this->mail($data));
+            $this->assertSame($expected, $xpath->evaluate("string({$rows}[@aria-selected='true'][@tabindex='0']/@data-item-id)"));
+            $this->assertSame(2.0, $xpath->evaluate("count({$rows}[@aria-selected='false'][@tabindex='-1'])"));
+        }
+    }
+
+    public function testReadHtmlRendersInTheReaderAndMarksTheItem(): void
+    {
+        $items = [['id' => 1], ['id' => 3]];
+        $readHtml = '<div data-slot="reader-header"><h2>Event</h2></div>';
+        $xpath = $this->xpath($this->mail(compact('items', 'readHtml') + ['selected' => 3]));
+        $reader = '//*[@data-reader-content]';
+
+        $this->assertSame('3', $xpath->evaluate("string($reader/@data-item-id)"));
+        $this->assertSame('Event', $xpath->evaluate("string($reader/div[@data-slot='reader-header']/h2)"));
+        $this->assertFalse($xpath->evaluate("boolean($reader//*[@class='reader-empty'])"));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->mail(compact('items', 'readHtml'));
+    }
+
+    public function testPagerRendersInsideTheListPane(): void
+    {
+        $next = '/harbor/inbox?page=2';
+        $pager = ['range' => 'Page 1', 'prev' => null, 'next' => $next];
+        $xpath = $this->xpath($this->mail(compact('pager')));
+        $nav = '//*[@data-pane="list"]//nav[@data-slot="pager"][@aria-label="Pagination"]';
+
+        $this->assertSame(1.0, $xpath->evaluate("count($nav)"));
+        $this->assertSame('Page 1', $xpath->evaluate("string($nav/span)"));
+        $this->assertSame($next, $xpath->evaluate("string($nav/div/a[@rel='next']/@href)"));
+        $this->assertFalse($xpath->evaluate("boolean($nav//a[@rel='prev'])"));
+
+        $pager = ['range' => '<Page 2>', 'prev' => '/harbor/inbox?page=1&copy;', 'next' => null];
+        $xpath = $this->xpath($this->mail(compact('pager')));
+        $this->assertSame($pager['range'], $xpath->evaluate("string($nav/span)"));
+        $this->assertSame($pager['prev'], $xpath->evaluate("string($nav/div/a[@rel='prev']/@href)"));
+        $this->assertFalse($xpath->evaluate("boolean($nav//a[@rel='next'])"));
+
+        $pager['next'] = 'https://evil.example/';
+        $this->expectException(InvalidArgumentException::class);
+        $this->mail(compact('pager'));
+    }
+
+    public function testBackAndSourcesUrlsRenderAsLinks(): void
+    {
+        $backUrl = '/harbor/inbox?source=3&pane=list';
+        $sourcesUrl = '/harbor/inbox?source=3&pane=sources';
+        $xpath = $this->xpath($this->mail([], compact('backUrl', 'sourcesUrl')));
+        $reader = '//*[@data-pane="reader"]//*[@data-slot="pane-header"]';
+        $list = '//*[@data-pane="list"]//*[@data-slot="pane-header"]';
+
+        $this->assertSame($backUrl, $xpath->evaluate("string($reader//a[@data-back]/@href)"));
+        $this->assertSame($sourcesUrl, $xpath->evaluate("string($list//a[@data-sources-back]/@href)"));
+        $this->assertSame('Back to sources', $xpath->evaluate("normalize-space($list//a[@data-sources-back])"));
+
+        $xpath = $this->xpath($this->mail([]));
+        $this->assertTrue($xpath->evaluate("boolean($reader//button[@data-back])"));
+        $this->assertFalse($xpath->evaluate("boolean($list//*[@data-sources-back])"));
+    }
+
+    public function testPaneOptionSetsTheServerSidePhonePane(): void
+    {
+        $shell = '//*[@data-slot="pane-shell"]';
+        foreach (['sources', 'reader', 'list', null] as $pane) {
+            $xpath = $this->xpath($this->mail([], $pane === null ? [] : compact('pane')));
+            $this->assertSame($pane === 'sources', $xpath->evaluate("boolean($shell/@data-nav-open)"));
+            $this->assertSame($pane === 'reader', $xpath->evaluate("boolean($shell/@data-reading)"));
+        }
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->mail([], ['pane' => 'x']);
+    }
+
+    public function testCallersWithoutNewKeysRenderAsBefore(): void
+    {
+        $xpath = $this->xpath($this->mail([
+            'sources' => [['items' => [
+                ['id' => 'inbox', 'label' => 'Inbox'],
+                ['id' => 'archive', 'label' => 'Archive'],
+            ]]],
+            'items' => [['id' => 1, 'title' => 'First item'], ['id' => 2, 'title' => 'Second item']],
+        ]));
+        $shell = '//*[@data-slot="pane-shell"]';
+
+        $this->assertSame(2.0, $xpath->evaluate("count($shell//a[@data-slot='source-item'][@href='#'])"));
+        $this->assertSame('1', $xpath->evaluate("string($shell//*[@aria-selected='true']/@data-item-id)"));
+        $this->assertTrue($xpath->evaluate("boolean($shell//*[@class='reader-empty'])"));
+        $this->assertFalse($xpath->evaluate("boolean($shell//*[@data-slot='pager' or @data-item-link or @data-sources-back])"));
+        $this->assertFalse($xpath->evaluate("boolean({$shell}[@data-reading or @data-nav-open])"));
+    }
+
     private function mail(array $data, array $options = []): string
     {
         return $this->kit->paneShell('mail.inbox', $data, $options + [
