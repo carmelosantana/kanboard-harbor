@@ -46,6 +46,8 @@ class SettingsCssTest extends TestCase
         $select = self::CONTROL . ' select';
         $this->assertDeclaration($select, 'min-width', '0\s*;');
         $this->assertDeclaration($select, 'max-width', '100%\s*;');
+        // WebKit still counts long option text as overflow of the control unless the select clips it.
+        $this->assertDeclaration($select, 'overflow', 'hidden\s*;');
     }
 
     public function testSectionHeaderResetsAppHeaderStyles(): void

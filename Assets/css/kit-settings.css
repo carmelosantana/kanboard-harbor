@@ -122,6 +122,7 @@
   width: min(100%, calc(var(--w, 32ch) + 2 * var(--control-px, .75rem) + 2rem));
   min-width: 0;
   max-width: 100%;
+  overflow: hidden;
 }
 
 [data-slot="setting"][data-width="full"] [data-part="control"],
