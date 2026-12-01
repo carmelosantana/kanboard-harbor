@@ -58,6 +58,7 @@ class Plugin extends Base
         );
         $this->hook->on('kit:modules', static fn (string $controller, ?string $plugin): array => match ([$controller, $plugin]) {
             ['ConfigController', null], ['HarborAppearanceController', 'Harbor'] => ['settings'],
+            ['HarborInboxController', 'Harbor'] => ['panes'],
             ['HarborStyleGuideController', 'Harbor'] => ['board', 'activity', 'float', 'chat', 'charts', 'ops', 'nav', 'media', 'panes', 'settings'],
             default => [],
         });
@@ -291,6 +292,8 @@ class Plugin extends Base
      */
     private function addRoutes()
     {
+        $this->route->addRoute('harbor/inbox', 'HarborInboxController', 'show', 'Harbor');
+        $this->route->addRoute('harbor/inbox/read', 'HarborInboxController', 'read', 'Harbor');
         $this->route->addRoute('harbor/appearance', 'HarborAppearanceController', 'show', 'Harbor');
         $this->route->addRoute('harbor/theme/:mode', 'ThemeController', 'set', 'Harbor');
         $this->route->addRoute('harbor/density/:mode', 'DensityController', 'set', 'Harbor');

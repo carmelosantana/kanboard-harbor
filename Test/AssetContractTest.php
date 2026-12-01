@@ -57,10 +57,10 @@ class AssetContractTest extends Base
     }
 
     /** @dataProvider signedInRoutes */
-    public function testSignedInPagesLoadPhoneOnly(string $controller, array $stylesheets, array $scripts): void
+    public function testSignedInPageAssets(string $controller, array $stylesheets, array $scripts, string $plugin = ''): void
     {
         $this->container['userSession']->initialize($this->container['userModel']->getById(1));
-        $this->assertLayoutAssetListeners($controller, $stylesheets, $scripts);
+        $this->assertLayoutAssetListeners($controller, $stylesheets, $scripts, $plugin);
     }
 
     private function assertLayoutAssetListeners(string $controller, array $stylesheets, array $scripts, string $plugin = ''): void
@@ -142,6 +142,12 @@ class AssetContractTest extends Base
     public static function signedInRoutes(): array
     {
         return [
+            'inbox' => [
+                'HarborInboxController',
+                [...self::GLOBAL_CSS, 'plugins/Harbor/Assets/css/kit-panes.css', 'plugins/Harbor/Assets/css/kit-phone.css'],
+                [...self::GLOBAL_JS, 'plugins/Harbor/Assets/js/kit-panes.js', 'plugins/Harbor/Assets/js/kit-phone.js'],
+                'Harbor',
+            ],
             'task' => [
                 'TaskViewController',
                 [...self::GLOBAL_CSS, 'plugins/Harbor/Assets/css/kit-phone.css'],
