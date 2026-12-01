@@ -248,6 +248,26 @@ class StyleGuideTest extends Base
         }
     }
 
+    public function testSettingsDocumentationDescribesProjectAndUserScope(): void
+    {
+        $doc = file_get_contents(__DIR__ . '/../docs/settings-kit.md');
+        $this->assertSame(1, preg_match('/^## Project and user pages\h*\R(.*?)(?=^## |\z)/ms', $doc, $section));
+        foreach ([
+            'data-scope="project"',
+            'data-scope="user"',
+            '`.sidebar-content`',
+            '`#user-section .sidebar-content`',
+            'data-kind="radio"',
+            'role="radiogroup"',
+        ] as $fragment) {
+            $this->assertStringContainsString($fragment, $section[1]);
+        }
+        $this->assertStringContainsString(
+            'assertSettingsContract(string $html, string $layout, string $contentSelector, ?string $scope = null): void',
+            $doc
+        );
+    }
+
     private function renderStyleGuide(): DOMXPath
     {
         $this->routeStyleGuide();

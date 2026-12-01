@@ -1,4 +1,4 @@
-# Admin settings kit
+# Settings kit
 
 Harbor 2.3.0 provides the `settings` surface module. See **Settings → Harbor → Style guide → Settings** for the [Resend and Vault examples](../Template/style_guide/settings.php) and [Appearance](../Template/config/appearance.php) for a live settings page.
 
@@ -25,6 +25,34 @@ Use layout C (`indexed`) when the page has more than about five sections. Give e
 | `full` | `--field-full` | `100%` | Textareas, lists and tables |
 
 Set the width on the row. Harbor adds control padding and room for the select chevron. The default is `md`. Retro uses `7ch` for `--field-xs`.
+
+## Project and user pages
+
+Project and user settings use the same markup contract as admin settings. Keep Kanboard's header and sidebar by rendering the core `project/layout.php` or `user_view/layout.php` through `$this->helper->layout->project()` or `$this->helper->layout->user()`. Keep the plugin's `page-header` with its `h2` above the settings page.
+
+Set `data-scope="project"` or `data-scope="user"` on the `[data-slot="settings-page"]` root. Omit `data-scope` on admin pages. Use layout B (`split`) by default and switch to layout C (`indexed`) when the page has more than three sections. Count core, extra, own-action and danger sections. Request `settings` through `kit:modules` for the project or user controller in the same way as for an admin controller.
+
+Keep the existing permission and CSRF checks. Project settings use the controller's `projectAccessMap` rule for project managers or owners and any checks in the action. User settings read and write only the session user's settings. Test that unauthorized saves and saves without a valid CSRF token leave the stored settings intact.
+
+Render the project page as a project manager and pass `.sidebar-content` and `'project'` to the [contract assertion](#copy-into-testsettingscontracttestphp). Render the user page as the user themself and pass `#user-section .sidebar-content` and `'user'`.
+
+A radio group uses a full-width setting row with `data-kind="radio"`. Give each radio a label and link the group to the row's label and description.
+
+```html
+<div data-slot="setting" data-kind="radio" data-width="full">
+    <span data-part="label" id="visibility-label">Visibility</span>
+    <p class="form-help" data-part="desc" id="visibility-desc">Choose who can see the project summary.</p>
+    <div data-part="control">
+        <div role="radiogroup" aria-labelledby="visibility-label" aria-describedby="visibility-desc">
+            <label><input type="radio" name="visibility" value="members"> Project members</label>
+            <label><input type="radio" name="visibility" value="managers"> Project managers</label>
+        </div>
+        <p data-part="error" id="visibility-error" hidden></p>
+    </div>
+</div>
+```
+
+Use the danger zone and core's confirmation modal for actions that discard something people cannot simply re-enter, such as replacing an active share link. The mutation endpoint requires a POST with `confirmed=1`, a valid CSRF token and permission to make the change. A standard confirmation is enough for replacing a share link. Easily redone actions can submit immediately from their own forms in `data-own-actions` sections, with the same permission and CSRF checks.
 
 ## Markup contract
 
@@ -235,10 +263,10 @@ Use a regular POST form for the mutation. Kanboard's `confirmButtons()` componen
 
 ## Copy into `Test/SettingsContractTest.php`
 
-Render each settings route as an administrator with fixture data, then pass the rendered HTML, the page's expected layout and its template content selector to this assertion method. Use a content selector such as `#config-section .sidebar-content` to include the plugin's own markup and exclude Kanboard's surrounding chrome.
+Render each settings route as a permitted user with fixture data, then pass the rendered HTML, expected layout, template content selector and scope to this assertion method. For an admin page, render as an administrator, use a content selector such as `#config-section .sidebar-content` and omit the scope argument.
 
 ```php
-private function assertSettingsContract(string $html, string $layout, string $contentSelector): void
+private function assertSettingsContract(string $html, string $layout, string $contentSelector, ?string $scope = null): void
 {
     $document = \Dom\HTMLDocument::createFromString($html, LIBXML_NOERROR);
     $content = $document->querySelector($contentSelector);
@@ -248,6 +276,11 @@ private function assertSettingsContract(string $html, string $layout, string $co
     $page = $pages->item(0);
     $this->assertContains($layout, ['split', 'indexed']);
     $this->assertSame($layout, $page->getAttribute('data-layout'));
+    if ($scope === null) {
+        $this->assertFalse($page->hasAttribute('data-scope'));
+    } else {
+        $this->assertSame($scope, $page->getAttribute('data-scope'));
+    }
 
     $forms = $content->querySelectorAll('form[data-settings-form]');
     $this->assertCount(1, $forms);
