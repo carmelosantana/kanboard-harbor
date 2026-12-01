@@ -6,11 +6,13 @@ const source = readFileSync(new URL('../../Assets/js/kit-panes.js', import.meta.
 
 function loadShell(options = {}) {
   const requests = [];
+  const historyCalls = [];
+  const historyState = { view: 'inbox' };
   const timers = new Map();
   let now = 0;
   const document = Object.assign(new EventTarget(), { readyState: 'loading' });
 
-  function element(attributes = {}, parent = null) {
+  function element(attributes = {}, parent = null, tag = 'div') {
     const attrs = new Map(Object.entries(attributes));
     const children = [];
     const el = Object.assign(new EventTarget(), {
@@ -25,8 +27,9 @@ function loadShell(options = {}) {
       },
       matches(selector) {
         return selector.split(',').some(part => {
-          const [, name, value] = part.trim().match(/^\[([\w-]+)(?:="([^"]+)")?\]$/) ?? [];
-          return name && (value === undefined ? attrs.has(name) : attrs.get(name) === value);
+          const [, selectorTag, name, value] = part.trim().match(/^(\w+)?\[([\w-]+)(?:="([^"]+)")?\]$/) ?? [];
+          return name && (!selectorTag || selectorTag === tag)
+            && (value === undefined ? attrs.has(name) : attrs.get(name) === value);
         });
       },
       closest: selector => el.matches(selector) ? el : parent?.closest(selector) ?? null,
@@ -45,6 +48,7 @@ function loadShell(options = {}) {
       get: () => Number(el.getAttribute('tabindex')),
       set: value => el.setAttribute('tabindex', value),
     });
+    Object.defineProperty(el, 'href', { get: () => el.getAttribute('href') });
     el.parent = parent;
     parent?.children.push(el);
     return el;
@@ -72,13 +76,20 @@ function loadShell(options = {}) {
   };
   const itemList = element({ 'data-slot': 'item-list' }, panes.list);
   const selectedIndex = options.selectedIndex ?? 0;
-  const rows = ['one', 'two & three', 'four'].map((id, index) =>
+  const rows = (options.ids ?? ['one', 'two & three', 'four']).map((id, index) =>
     element({
       'data-slot': 'item-row', 'data-item-id': id,
       'aria-selected': String(index === selectedIndex), tabindex: index === selectedIndex ? '0' : '-1',
     }, itemList));
-  const content = element({ 'data-reader-content': '' }, panes.reader);
-  const readerBack = element({ 'data-back': '', tabindex: '0' }, panes.reader);
+  const itemLinks = options.itemUrls?.map((href, index) =>
+    element({ 'data-item-link': '', href }, rows[index], 'a')) ?? [];
+  const content = element({ 'data-reader-content': '', ...options.readerAttributes }, panes.reader);
+  const readerBack = options.backUrl
+    ? element({ 'data-back': '', href: options.backUrl }, panes.reader, 'a')
+    : element({ 'data-back': '', tabindex: '0' }, panes.reader, 'button');
+  const sourcesBack = element({ 'data-sources-back': '', href: '?pane=sources' }, panes.list, 'a');
+  const navToggle = element({ 'data-nav-toggle': '', 'aria-expanded': 'false' }, shell, 'button');
+  const sourceLink = options.itemUrls ? element({ href: '?source=2' }, panes.nav, 'a') : null;
   readerBack.hidden = true;
   content.innerHTML = 'Select an item to read';
   const menu = element({ 'data-slot': 'view-menu' }, shell);
@@ -94,6 +105,11 @@ function loadShell(options = {}) {
   const window = {
     Kit: {},
     location: new URL(document.baseURI),
+    history: {
+      state: historyState,
+      replaceState: (...args) => historyCalls.push(['replaceState', ...args]),
+      pushState: (...args) => historyCalls.push(['pushState', ...args]),
+    },
     getComputedStyle: el => ({ display: el.hidden ? 'none' : 'block' }),
     setTimeout(callback, delay) {
       const id = Symbol();
@@ -111,6 +127,7 @@ function loadShell(options = {}) {
 
   return {
     shell, panes, splitters, rows, content, toggle, menu, layout, rowsSetting, sizes, requests, document, dispatch,
+    itemLinks, readerBack, sourcesBack, navToggle, sourceLink, historyCalls, historyState,
     key: (target, key, props) => dispatch(target, 'keydown', { key, ...props }),
     tick(ms) {
       now += ms;
@@ -239,4 +256,86 @@ test('an older read response cannot overwrite the latest selection', async () =>
   await Promise.resolve();
   await Promise.resolve();
   assert.equal(content.innerHTML, 'Newest');
+});
+
+const inboxItems = {
+  ids: ['6', '7', '8'],
+  itemUrls: ['6', '7', '8'].map(id => '/harbor/inbox?source=all&item=' + id + '&page=1'),
+};
+
+test('clicking an item link selects the row without navigating', () => {
+  const { itemLinks, rows, requests, dispatch } = loadShell({
+    ...inboxItems, attributes: { 'data-reader': 'closed' },
+  });
+  assert.equal(dispatch(itemLinks[1], 'click').defaultPrevented, true);
+  assert.equal(rows[1].getAttribute('aria-selected'), 'true');
+  assert.equal(requests.length, 1);
+  assert.equal(new URL(requests[0].url).search, '?id=7');
+});
+
+test('item links leave the tab order and F6 focuses the roving row', () => {
+  const { itemLinks, rows, panes, key, document } = loadShell({ ...inboxItems, selectedIndex: 1 });
+  assert.deepEqual(itemLinks.map(link => link.tabIndex), [-1, -1, -1]);
+  assert.deepEqual(rows.map(row => row.tabIndex), [-1, 0, -1]);
+  panes.nav.focus();
+  key(panes.nav, 'F6');
+  assert.equal(document.activeElement, rows[1]);
+});
+
+test('a server-rendered reader is not fetched again when its item matches', () => {
+  const { content, requests } = loadShell({ readerAttributes: { 'data-item-id': 'one' } });
+  assert.equal(requests.length, 0);
+  assert.equal(content.getAttribute('data-item-id'), 'one');
+});
+
+test('a reader showing a different item is replaced and its server item marker is cleared', async () => {
+  const { content, requests } = loadShell({ readerAttributes: { 'data-item-id': 'four' } });
+  assert.equal(requests.length, 1);
+  assert.equal(new URL(requests[0].url).search, '?id=one');
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(content.innerHTML, '<p>Reader fragment</p>');
+  assert.equal(content.hasAttribute('data-item-id'), false);
+});
+
+test('the back link returns to the list without navigating', () => {
+  const { shell, readerBack, dispatch } = loadShell({
+    attributes: { 'data-reading': '' }, backUrl: '?pane=list',
+  });
+  assert.equal(dispatch(readerBack, 'click').defaultPrevented, true);
+  assert.equal(shell.hasAttribute('data-reading'), false);
+});
+
+test('the sources back control opens navigation and leaves it open on repeated clicks', () => {
+  const { shell, sourcesBack, navToggle, dispatch } = loadShell();
+  for (let click = 0; click < 2; click += 1) {
+    assert.equal(dispatch(sourcesBack, 'click').defaultPrevented, true);
+    assert.equal(shell.hasAttribute('data-nav-open'), true);
+    assert.equal(navToggle.getAttribute('aria-expanded'), 'true');
+  }
+});
+
+test('source links keep their normal navigation', () => {
+  const { sourceLink, dispatch, historyCalls } = loadShell(inboxItems);
+  assert.equal(dispatch(sourceLink, 'click').defaultPrevented, false);
+  assert.deepEqual(historyCalls, []);
+});
+
+test('selecting an item replaces the URL with its no-JS link', () => {
+  const { rows, dispatch, key, historyCalls, historyState } = loadShell(inboxItems);
+  assert.deepEqual(historyCalls, []);
+  dispatch(rows[1], 'click');
+  assert.deepEqual(historyCalls, [['replaceState', historyState, '', '/harbor/inbox?source=all&item=7&page=1']]);
+  key(rows[1], 'j');
+  key(rows[2], 'k');
+  assert.deepEqual(historyCalls.slice(1), [
+    ['replaceState', historyState, '', inboxItems.itemUrls[2]],
+    ['replaceState', historyState, '', inboxItems.itemUrls[1]],
+  ]);
+});
+
+test('selecting an item without a link leaves history unchanged', () => {
+  const { rows, dispatch, historyCalls } = loadShell();
+  dispatch(rows[1], 'click');
+  assert.deepEqual(historyCalls, []);
 });

@@ -4,6 +4,7 @@
   const shellSelector = '[data-slot="pane-shell"]';
   const paneSelector = '[data-slot="pane"]';
   const rowSelector = '[data-slot="item-row"]';
+  const itemLinkSelector = 'a[data-item-link]';
   const initialized = new WeakSet();
   const choices = {
     layout: ['columns', 'stacked', 'list-first'],
@@ -125,7 +126,7 @@
       const next = current < 0 ? (reverse ? shown.at(-1) : shown[0])
         : shown[(current + step + shown.length) % shown.length];
       const controls = next.querySelectorAll('[tabindex="0"], a[href], button:not(:disabled), textarea:not(:disabled)');
-      const target = Array.from(controls).find(visible);
+      const target = Array.from(controls).find(control => !control.matches(itemLinkSelector) && visible(control));
       (target || next).focus();
       markFocus(next);
     }
@@ -157,6 +158,7 @@
       if (url.origin !== window.location.origin) return;
       url.searchParams.set('id', row.getAttribute('data-item-id'));
       const version = ++readVersion;
+      readerContent.removeAttribute('data-item-id');
       readerContent.textContent = '';
       try {
         const response = await window.fetch(url, { mode: 'same-origin', redirect: 'error' });
@@ -173,6 +175,8 @@
         option.setAttribute('aria-selected', option === row);
         option.tabIndex = option === row ? 0 : -1;
       }
+      const link = row.querySelector(itemLinkSelector);
+      if (link) window.history.replaceState(window.history.state, '', link.href);
       read(row);
       if (open) {
         shell.setAttribute('data-reading', '');
@@ -279,8 +283,12 @@
       new window.ResizeObserver(() => refreshSplitters.forEach(refresh => refresh())).observe(shell);
     }
     markFocus(pane('list'));
+    for (const link of itemList?.querySelectorAll(itemLinkSelector) || []) link.tabIndex = -1;
     const initialRow = selected();
-    if (initialRow && attr('reader') !== 'closed') read(initialRow);
+    if (initialRow && attr('reader') !== 'closed' &&
+      readerContent?.getAttribute('data-item-id') !== initialRow.getAttribute('data-item-id')) {
+      read(initialRow);
+    }
 
     for (const type of ['focusin', 'pointerdown']) {
       shell.addEventListener(type, event => {
@@ -291,7 +299,9 @@
 
     itemList?.addEventListener('click', event => {
       const row = event.target.closest(rowSelector);
-      if (row) selectRow(row, true);
+      if (!row) return;
+      if (event.target.closest(itemLinkSelector)) event.preventDefault();
+      selectRow(row, true);
     });
     itemList?.addEventListener('keydown', event => {
       if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -327,8 +337,16 @@
       showNav(opening);
       if (opening) pane('nav')?.focus();
     });
+    shell.querySelector('[data-sources-back]')?.addEventListener('click', event => {
+      event.preventDefault();
+      showNav(true);
+      pane('nav')?.focus();
+    });
     shell.querySelector('[data-collapse="nav"]')?.addEventListener('click', toggleNavRail);
-    shell.querySelector('[data-back]')?.addEventListener('click', leaveReader);
+    shell.querySelector('[data-back]')?.addEventListener('click', event => {
+      event.preventDefault();
+      leaveReader();
+    });
     shell.querySelector('[data-collapse="reader"]')?.addEventListener('click', () => {
       if (attr('layout') === 'list-first' || phone?.matches) leaveReader();
       else {
