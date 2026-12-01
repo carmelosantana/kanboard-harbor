@@ -65,6 +65,13 @@ class Plugin extends Base
         $this->hook->on('kit:modules', fn (string $controller): array =>
             $this->userSession->isLogged() || in_array($controller, ['AuthController', 'TwoFactorController'], true) ? ['phone'] : []
         );
+        $this->hook->on('harbor:phone:tabs', fn (): array => [
+            'id' => 'inbox',
+            'label' => t('Inbox'),
+            'icon' => 'inbox',
+            'url' => $this->helper->url->to('HarborInboxController', 'show', ['plugin' => 'Harbor']),
+            'order' => 10,
+        ]);
 
         $this->migrateThemePreference();
         // At normal plugin load the session has yet to open.
@@ -77,6 +84,7 @@ class Plugin extends Base
         // Hook into template overrides
         $this->hookTemplates();
         $this->hook->on('template:config:sidebar', ['template' => 'Harbor:config/sidebar']);
+        $this->template->hook->attach('template:dashboard:sidebar', 'Harbor:dashboard/sidebar');
         $this->template->hook->attachCallable('template:layout:bottom', 'Harbor:kit/tab_bar', $this->phoneTabContext(...));
         $this->template->hook->attach('template:subtask:table:header:before-timetracking', 'Harbor:subtask/row_actions', ['header' => true]);
         $this->template->hook->attachCallable(

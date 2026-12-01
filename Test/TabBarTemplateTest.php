@@ -13,6 +13,7 @@ class TabBarTemplateTest extends Base
     private const TABS = self::BAR . '/*[@data-slot="tab"]';
     private const NEW_SHEET = '//div[@id="harbor-phone-new"][@data-slot="phone-sheet"][@hidden]';
     private const ME_SHEET = '//div[@id="harbor-phone-me"][@data-slot="phone-sheet"][@hidden]';
+    private const APPS = self::ME_SHEET . '/ul[@data-part="apps"]';
 
     public function testSignedInLayoutRendersCoreTabsInOrder(): void
     {
@@ -36,8 +37,15 @@ class TabBarTemplateTest extends Base
         $this->assertSame(1, $dom->query(self::TABS . '[@data-tab="me"][self::button]'
             . '[@aria-controls="harbor-phone-me"][@aria-haspopup="dialog"]')->length);
         $this->assertSame(1, $dom->query(self::ME_SHEET . '/ul[@data-part="menu"][not(*)]')->length);
-        $this->assertSame(0, $dom->query(self::ME_SHEET . '/h2[normalize-space(.)="Apps"]')->length);
-        $this->assertSame(0, $dom->query(self::ME_SHEET . '/ul[@data-part="apps"]')->length);
+        $this->assertSame(1, $dom->query(self::ME_SHEET . '/h2[normalize-space(.)="Apps"]')->length);
+        $this->assertSame(1, $dom->query(self::APPS)->length);
+        $this->assertSame(1, $dom->query(self::APPS . '/li')->length);
+        $inbox = $dom->query(self::APPS . '/li/a[normalize-space(.)="Inbox"]');
+        $this->assertSame(1, $inbox->length);
+        $this->assertSame(
+            $this->container['helper']->url->to('HarborInboxController', 'show', ['plugin' => 'Harbor']),
+            $inbox->item(0)->getAttribute('href')
+        );
     }
 
     public function testGuestLayoutOmitsTheTabBar(): void
@@ -181,12 +189,13 @@ class TabBarTemplateTest extends Base
 
         $this->assertCoreTabs($dom);
         $this->assertSame(1, $dom->query(self::ME_SHEET . '/h2[normalize-space(.)="Apps"]')->length);
-        $links = $dom->query(self::ME_SHEET . '/ul[@data-part="apps"]/li/a[@href="?controller=X"]');
+        $this->assertSame(1, $dom->query(self::APPS . '/li/a[normalize-space(.)="Inbox"]')->length);
+        $links = $dom->query(self::APPS . '/li/a[@href="?controller=X"]');
         $this->assertSame(1, $links->length);
         $this->assertSame('<b>Chat</b>', trim($links->item(0)->textContent));
         $this->assertSame(0, $dom->query('.//b', $links->item(0))->length);
         $this->assertSame(1, $dom->query('.//i[contains(concat(" ", @class, " "), " fa-comments ")]', $links->item(0))->length);
-        $encoded = $dom->query(self::ME_SHEET . '/ul[@data-part="apps"]/li/a[normalize-space(.)="Encoded route"]');
+        $encoded = $dom->query(self::APPS . '/li/a[normalize-space(.)="Encoded route"]');
         $this->assertSame(1, $encoded->length);
         $this->assertSame('/&#47;evil', $encoded->item(0)->getAttribute('href'));
     }
