@@ -94,36 +94,12 @@ and the examples in **Settings → Harbor → Style guide → Settings**.
 
 ### Panes
 
-Request `panes` from your `kit:modules` listener on routes that render the shell. With Harbor enabled, call
-`paneShell()` in your template with a stable, plugin-specific view key.
-When the shell sits inside a narrower box than the page, wrap it in `<div data-slot="pane-host">`: the shell then switches to the icon rail and one-pane layout at its own width (900 px, 640 px) instead of the viewport's.
+Request `panes` from your `kit:modules` listener and call `paneShell()` with a stable, plugin-specific
+view key. Harbor's **Inbox** uses the kit to show activity from your projects and is available from the
+dashboard sidebar and **Me → Apps** on phones.
 
-```php
-<?= $this->kit->paneShell('example.inbox', [
-    'sources' => [
-        ['group' => 'Mail', 'items' => [
-            ['id' => 'inbox', 'label' => 'Inbox', 'count' => 1, 'current' => true],
-        ]],
-    ],
-    'items' => [
-        ['id' => 42, 'title' => 'Project update', 'meta' => 'Alex', 'unread' => true],
-    ],
-    'read' => $this->url->to('InboxController', 'read', ['plugin' => 'Example']),
-]) ?>
-```
-
-| Data key | Contract |
-| --- | --- |
-| `sources` | A list of groups, each with `items` and an optional `group` heading (`label` also works). Each source has an `id` (integer or non-empty string) and a string `label`. Optional fields are `icon` (text), `count` (integer), `current` and `unread` (booleans). |
-| `items` | A list of rows, including chat messages mapped to this shape. Each row has an `id` (integer or non-empty string). Optional fields are `title`, `meta`, `snippet` and `date` (strings), `unread` (boolean) and `tags` (list of strings). |
-| `read` | A same-origin plugin route URL. Harbor adds the selected item's `id` as a query parameter. The route returns an HTML reader fragment for that item. Check access in the route and escape any user content in the fragment. |
-
-The helper escapes strings from the arrays, and Harbor inserts the reader route's response as HTML. The shell
-saves layout and sizes per user under `harbor_panes.<view>`. The View menu can reset them. The optional third
-argument accepts `defaults` and a `locks` list of preference keys that should keep their default values.
-Mail uses a stacked layout. Pass
-`['defaults' => \Kanboard\Plugin\Harbor\Panes\Preferences::CHAT]` for columns with the list as the flex pane
-and the reader closed. Both layouts are shown in **Settings → Harbor → Style guide → Panes**.
+See the [panes kit guide](docs/panes-kit.md) for the data contract and server-rendered navigation.
+Copy a mail or chat template from **Settings → Harbor → Style guide → Pane layouts**.
 
 ### Preset providers
 
