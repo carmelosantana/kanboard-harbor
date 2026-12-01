@@ -57,6 +57,19 @@ class PhoneCssTest extends TestCase
         );
     }
 
+    public function testSaveBarClearsTheTabBar(): void
+    {
+        $phone = $this->phoneRules();
+        $selector = 'body:has([data-slot="tab-bar"]) [data-slot="save-bar"]';
+        $offset = 'bottom:\s*calc\(var\(--tab-bar-h,\s*3\.5rem\)\s*\+\s*' . self::BOTTOM_INSET;
+        $this->assertRule($selector, $offset . '\)', $phone);
+        $this->assertRule(
+            $selector . '[data-dirty]',
+            $offset . '\s*\+\s*var\(--space-3,\s*\.75rem\)\)',
+            $phone
+        );
+    }
+
     public function testPhoneSheetIsBottomAnchoredAndScrollable(): void
     {
         $phone = $this->phoneRules();

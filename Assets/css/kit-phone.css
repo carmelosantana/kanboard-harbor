@@ -29,6 +29,14 @@
     padding-bottom: calc(var(--tab-bar-h, 3.5rem) + env(safe-area-inset-bottom, 0px));
   }
 
+  body:has([data-slot="tab-bar"]) [data-slot="save-bar"] {
+    bottom: calc(var(--tab-bar-h, 3.5rem) + env(safe-area-inset-bottom, 0px));
+  }
+
+  body:has([data-slot="tab-bar"]) [data-slot="save-bar"][data-dirty] {
+    bottom: calc(var(--tab-bar-h, 3.5rem) + env(safe-area-inset-bottom, 0px) + var(--space-3, .75rem));
+  }
+
   [data-slot="tab"] {
     display: flex;
     flex-direction: column;
