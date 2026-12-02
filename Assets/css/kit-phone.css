@@ -29,6 +29,10 @@
     padding-bottom: calc(var(--tab-bar-h, 3.5rem) + env(safe-area-inset-bottom, 0px));
   }
 
+  [data-slot="tab-bar"]:has([data-tab="quick"]) {
+    grid-template-columns: repeat(6, 1fr);
+  }
+
   body:has([data-slot="tab-bar"]) [data-slot="save-bar"] {
     bottom: calc(var(--tab-bar-h, 3.5rem) + env(safe-area-inset-bottom, 0px));
   }
@@ -87,6 +91,25 @@
 
   [data-slot="phone-sheet"][hidden] {
     display: none;
+  }
+
+  #harbor-phone-quick ul {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2, .5rem);
+    margin: 0;
+  }
+
+  #harbor-phone-quick a[data-dock-action] {
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-1, .25rem);
+    padding: var(--space-2, .5rem);
+    border-radius: var(--radius-sm, .25rem);
+    background: var(--secondary, Canvas);
+    color: var(--foreground, CanvasText);
+    text-align: center;
+    overflow-wrap: anywhere;
   }
 
   /* Plugins add view tabs, so the strip scrolls in one row instead of widening the page. */

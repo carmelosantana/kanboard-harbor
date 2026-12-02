@@ -5,6 +5,7 @@ import { createContext, runInContext } from 'node:vm';
 
 const core = readFileSync(new URL('../../Assets/js/kit.js', import.meta.url), 'utf8');
 const phone = readFileSync(new URL('../../Assets/js/kit-phone.js', import.meta.url), 'utf8');
+const dock = readFileSync(new URL('../../Assets/js/kit-dock.js', import.meta.url), 'utf8');
 
 function target() {
   const listeners = new Map();
@@ -48,11 +49,12 @@ function harness({
   const me = tab('me');
   const create = tab('new');
   const createLink = tab('new', 'a');
+  const quick = tab('quick');
   // Labels arrive translated from PHP on the tab bar; the test uses French to prove they are read.
   const bar = {
     ...target(),
     dataset: { labelPrev: 'Colonne précédente', labelNext: 'Colonne suivante' },
-    contains: node => [me, create, createLink].includes(node),
+    contains: node => [me, create, createLink, quick].includes(node),
   };
   const menu = {
     children: [],
@@ -61,17 +63,27 @@ function harness({
   };
   const meSheet = { querySelector: selector => selector === 'ul[data-part="menu"]' ? menu : null };
   const newSheet = {};
+  const panelAction = {
+    dataset: { dockAction: 'fixture.panel', panel: '/fixture/panel' },
+    href: '/fixture/fallback',
+  };
+  const quickSheet = { ...target(), hidden: true, contains: node => node === panelAction };
   const profile = item('My profile');
   const headerMenu = { children: [profile] };
   const elements = new Map([
     ['[data-slot="tab-bar"]', tabBar ? bar : null],
     ['#harbor-phone-me', meSheet],
     ['#harbor-phone-new', newSheet],
+    ['#harbor-phone-quick', quickSheet],
     ['header .menus-container > .dropdown:last-child > ul', headerMenu],
   ]);
   const document = {
     ...target(),
     readyState: 'loading',
+    dispatchEvent(event) {
+      this.emit(event.type, event);
+      return !event.defaultPrevented;
+    },
     querySelector: selector => elements.get(selector) ?? null,
     querySelectorAll: () => [],
   };
@@ -82,18 +94,51 @@ function harness({
     board.parent.parentElement = document;
   }
   const window = { MutationObserver };
-  const context = createContext({ window, document });
+  const context = createContext({ window, document, CustomEvent, URL });
   runInContext(core, context);
   const popups = [];
   window.Kit.popup = (anchor, panel, { preset }) => {
     const popup = { anchor, panel, preset, opens: 1 };
     popups.push(popup);
-    return { open() { popup.opens++; } };
+    panel.hidden = false;
+    return {
+      open() { popup.opens++; panel.hidden = false; },
+      close() { panel.hidden = true; },
+    };
   };
   runInContext(phone, context);
 
   return {
-    Kit: window.Kit, document, me, create, createLink, menu, meSheet, newSheet, profile, headerMenu, popups, item,
+    Kit: window.Kit, document, me, create, createLink, quick, quickSheet, menu, meSheet, newSheet,
+    profile, headerMenu, popups, item,
+    loadDock(fetch) {
+      const desktopAction = { ...panelAction };
+      const collapse = { getAttribute() {}, setAttribute() {} };
+      elements.set('[data-slot="dock"]', {
+        offsetHeight: 0,
+        querySelectorAll: () => [desktopAction],
+        querySelector: () => collapse,
+        contains: node => [desktopAction, collapse].includes(node),
+        toggleAttribute() {},
+      });
+      document.documentElement = { style: { setProperty() {} } };
+      window.location = { origin: 'https://kanboard.test' };
+      window.Kit.roving = () => {};
+      window.fetch = fetch;
+      runInContext(dock, context);
+      document.emit('DOMContentLoaded');
+    },
+    clickQuickPanel(props) {
+      const event = {
+        button: 0,
+        target: { closest: selector => selector.includes('a[data-dock-action]') ? panelAction : null },
+        preventDefault() { this.defaultPrevented = true; },
+        ...props,
+      };
+      quickSheet.emit('click', event);
+      document.emit('click', event);
+      return event;
+    },
     click(button) {
       // Click the icon inside the button to exercise delegated tab lookup.
       const event = { target: { closest: selector => button.closest(selector) } };
@@ -102,6 +147,28 @@ function harness({
     },
   };
 }
+
+test('Quick opens its dialog and closes it before the delegated dock panel opens', () => {
+  const h = harness();
+  const requests = [];
+  h.loadDock(url => {
+    requests.push([url, h.quickSheet.hidden]);
+    return new Promise(() => {});
+  });
+
+  h.click(h.quick);
+  assert.deepEqual(h.popups, [{ anchor: h.quick, panel: h.quickSheet, preset: 'dialog', opens: 1 }]);
+  assert.equal(h.quickSheet.hidden, false);
+  assert.equal(h.clickQuickPanel({ metaKey: true }).defaultPrevented, undefined);
+  assert.equal(h.quickSheet.hidden, false);
+  assert.deepEqual(requests, []);
+
+  assert.equal(h.clickQuickPanel().defaultPrevented, true);
+  assert.equal(h.quickSheet.hidden, true);
+  assert.deepEqual(requests, [['/fixture/panel', true]]);
+  h.click(h.quick);
+  assert.equal(h.popups[0].opens, 2);
+});
 
 test('Me refreshes deep copies of the user menu on each open without duplicates', () => {
   const h = harness();

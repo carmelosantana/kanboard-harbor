@@ -202,6 +202,7 @@ class Plugin extends Base
                 ? $lastProject->taskCreationProjects($userId)
                 : [],
             'apps' => PhoneTabs::fromHook($this->hook, $this->logger)->all(),
+            'dockActions' => array_filter($this->dockContext()['actions'], static fn (array $action): bool => $action['phone']),
         ];
     }
 

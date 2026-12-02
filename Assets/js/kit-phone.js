@@ -15,7 +15,7 @@
 
     const popups = new WeakMap();
     bar.addEventListener('click', event => {
-      const button = event.target.closest?.('button[data-tab="me"], button[data-tab="new"]');
+      const button = event.target.closest?.('button[data-tab="me"], button[data-tab="new"], button[data-tab="quick"]');
       if (!button || !bar.contains(button)) return;
 
       const panel = root.querySelector('#harbor-phone-' + button.dataset.tab);
@@ -30,9 +30,22 @@
         menu?.replaceChildren(...items);
       }
 
-      const popup = popups.get(button);
-      if (popup) popup.open();
-      else popups.set(button, Kit.popup(button, panel, { preset: 'dialog' }));
+      let popup = popups.get(button);
+      if (popup) {
+        popup.open();
+        return;
+      }
+      popup = Kit.popup(button, panel, { preset: 'dialog' });
+      popups.set(button, popup);
+
+      if (button.dataset.tab === 'quick') {
+        panel.addEventListener('click', click => {
+          if (click.defaultPrevented || click.button !== 0 || click.altKey || click.ctrlKey || click.metaKey || click.shiftKey) return;
+          const action = click.target.closest?.('a[data-dock-action]');
+          // Release the sheet's focus trap before the dock handles the click on document.
+          if (action?.dataset.panel && Kit.dock?.open) popup.close();
+        });
+      }
     });
   }
 

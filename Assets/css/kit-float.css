@@ -246,6 +246,29 @@ body:has([data-popup-preset="dialog"][data-ending-style]):not(:has([data-popup-p
   bottom: calc(var(--space-4, 1rem) + var(--dock-offset, 0px));
 }
 
+@media (max-width: 640px) {
+  [data-slot="dock"] {
+    display: none;
+  }
+
+  [data-slot="dock-panel"] {
+    position: fixed;
+    z-index: 21;
+    inset: 0;
+    transform: none;
+    width: auto;
+    max-height: none;
+    overscroll-behavior: contain;
+    padding:
+      calc(var(--space-3, .75rem) + env(safe-area-inset-top, 0px))
+      calc(var(--space-3, .75rem) + env(safe-area-inset-right, 0px))
+      calc(var(--space-3, .75rem) + env(safe-area-inset-bottom, 0px))
+      calc(var(--space-3, .75rem) + env(safe-area-inset-left, 0px));
+    border: 0;
+    border-radius: 0;
+  }
+}
+
 @media print {
   [data-slot="dock"],
   [data-slot="dock-panel"] {

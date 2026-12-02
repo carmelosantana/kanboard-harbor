@@ -60,6 +60,61 @@ class TabBarTemplateTest extends Base
         $this->assertSame(0, $dom->query(self::BAR)->length);
     }
 
+    public function testQuickTabListsPhoneDockActions(): void
+    {
+        $this->registerDockActions([
+            [
+                'id' => 'fixture.nav', 'label' => 'Fixture "navigation"', 'icon' => 'hashtag',
+                'route' => '/fixture/nav?q=&quot;', 'order' => 20,
+            ],
+            [
+                'id' => 'fixture.panel', 'label' => 'Fixture panel', 'icon' => 'calculator',
+                'route' => ['controller' => 'FixtureController', 'action' => 'show', 'plugin' => 'Fixture'],
+                'panel' => '/fixture/panel', 'key' => '=', 'order' => 10,
+            ],
+            ['id' => 'fixture.desk', 'phone' => false],
+        ]);
+        $dom = $this->render();
+
+        $quick = self::TABS . '[@data-tab="quick"][self::button]'
+            . '[@aria-controls="harbor-phone-quick"][@aria-haspopup="dialog"][normalize-space(.)="Quick"]';
+        $this->assertSame(1, $dom->query($quick
+            . '[preceding-sibling::*[1][@data-tab="new"]][following-sibling::*[1][@data-tab="me"]]')->length);
+        $this->assertSame(6, $dom->query(self::TABS)->length);
+
+        $sheet = '//*[@id="harbor-phone-quick"][@data-slot="phone-sheet"][@aria-label="Quick actions"][@role="dialog"][@hidden]';
+        $links = $dom->query($sheet . '//a[@data-dock-action]');
+        $this->assertSame(2, $links->length);
+        foreach (['fixture.panel', 'fixture.nav'] as $index => $id) {
+            $phone = $links->item($index);
+            $desktop = $dom->query('//nav[@data-slot="dock"]/a[@data-dock-action="' . $id . '"]')->item(0);
+            $this->assertSame($id, $phone->getAttribute('data-dock-action'));
+            foreach (['href', 'data-panel', 'aria-label'] as $attribute) {
+                $this->assertSame($desktop->getAttribute($attribute), $phone->getAttribute($attribute));
+            }
+            $this->assertSame($desktop->getAttribute('aria-label'), trim($phone->textContent));
+            $this->assertSame(
+                $dom->query('./i/@class', $desktop)->item(0)->nodeValue,
+                $dom->query('./i/@class', $phone)->item(0)->nodeValue
+            );
+        }
+    }
+
+    /** @dataProvider emptyPhoneDockCases */
+    public function testNoQuickTabWithoutPhoneDockActions(array $actions): void
+    {
+        $this->registerDockActions($actions);
+        $dom = $this->render();
+
+        $this->assertCoreTabs($dom);
+        $this->assertSame(0, $dom->query('//*[@id="harbor-phone-quick"]')->length);
+    }
+
+    public static function emptyPhoneDockCases(): array
+    {
+        return ['desktop only' => [[['id' => 'fixture.desk', 'phone' => false]]], 'no actions' => [[]]];
+    }
+
     public function testNoLayoutPageOmitsTheTabBar(): void
     {
         $this->assertSame(0, $this->render(noLayout: true)->query(self::BAR)->length);
@@ -219,6 +274,18 @@ class TabBarTemplateTest extends Base
         }
         $this->assertSame(['dashboard', 'boards', 'search', 'new', 'me'], $ids);
         $this->assertSame(['Dashboard', 'Boards', 'Search', 'New', 'Me'], $labels);
+    }
+
+    private function registerDockActions(array $actions): void
+    {
+        $this->container['hook']->on('kit:actions', static fn (): array => array_map(
+            static fn (array $action): array => $action + [
+                'slot' => 'dock', 'label' => 'Desktop action', 'icon' => 'cog', 'route' => '/fixture/desk',
+                'key' => null, 'when' => '', 'risk' => 'read', 'stepUp' => false,
+                'can' => static fn (array $entity, array $user): bool => $entity === [] && $user['id'] === 1,
+            ],
+            $actions
+        ));
     }
 
     private function newLink(DOMXPath $dom): DOMElement

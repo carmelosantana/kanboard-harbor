@@ -85,6 +85,20 @@ class PhoneCssTest extends TestCase
         $this->assertRule('[data-slot="phone-sheet"][hidden]', 'display:\s*none', $phone);
     }
 
+    public function testPhoneDockHidesThePillAndFillsTheSafeViewport(): void
+    {
+        $css = file_get_contents(__DIR__ . '/../Assets/css/kit-float.css');
+        preg_match_all(self::PHONE_QUERY, $css, $matches);
+        $phone = implode("\n", $matches[1]);
+        $this->assertRule('[data-slot="dock"]', 'display:\s*none', $phone);
+        $panel = '[data-slot="dock-panel"]';
+        $this->assertRule($panel, 'position:\s*fixed', $phone);
+        $this->assertRule($panel, 'inset:\s*0', $phone);
+        foreach (['top', 'right', 'bottom', 'left'] as $edge) {
+            $this->assertRule($panel, 'padding(?:-' . $edge . ')?:[^;]*env\(safe-area-inset-' . $edge . ',\s*0px\)[^;]*', $phone);
+        }
+    }
+
     public function testPhoneRulesUseTokensForColours(): void
     {
         preg_match_all('~\{([^{}]*)\}~', $this->css, $rules);

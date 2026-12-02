@@ -53,6 +53,7 @@
 
     const actions = Array.from(nav.querySelectorAll(actionSelector));
     const collapse = nav.querySelector(collapseSelector);
+    const quickSheet = document.querySelector('#harbor-phone-quick');
     const items = [...actions, collapse];
     const root = document.documentElement;
     const collapseLabel = collapse.getAttribute('aria-label');
@@ -69,7 +70,8 @@
       active = null;
       panel?.remove();
       rememberPanel(null);
-      (action.hidden ? collapse : action).focus();
+      const trigger = nav.offsetHeight ? (action.hidden ? collapse : action) : document.querySelector('button[data-tab="quick"]');
+      trigger?.focus();
       if (panel) panelEvent('close', id);
     }
 
@@ -183,7 +185,7 @@
     document.addEventListener('click', event => {
       if (event.defaultPrevented || event.button !== 0 || modified(event)) return;
       const item = event.target.closest?.(actionSelector + ', ' + collapseSelector);
-      if (!item || !nav.contains(item)) return;
+      if (!item || (!nav.contains(item) && !quickSheet?.contains(item))) return;
 
       event.preventDefault();
       if (item !== collapse) {
