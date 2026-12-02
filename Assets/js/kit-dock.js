@@ -4,17 +4,45 @@
   const actionSelector = 'a[data-dock-action]';
   const collapseSelector = '[data-dock-collapse]';
   const storageKey = 'harbor.dock.collapsed';
+  const panelKey = 'harbor.dock.panel';
 
   function modified(event) {
     return event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
   }
 
-  function activate(action) {
-    const event = new CustomEvent('harbor:dock:action', {
-      cancelable: true,
-      detail: { id: action.dataset.dockAction },
-    });
-    if (document.dispatchEvent(event)) window.location.href = action.href;
+  function panelUrl(raw) {
+    if (!raw) return null;
+    try {
+      const url = new URL(raw, window.location.origin);
+      if (url.origin !== window.location.origin || !/^https?:$/.test(url.protocol)) return null;
+      return raw.startsWith('/') ? raw : url.href;
+    } catch {
+      return null;
+    }
+  }
+
+  function stripActiveContent(fragment) {
+    for (const node of fragment.querySelectorAll('*')) {
+      if (node.matches('script, iframe, frame, object, embed, base, meta, link, style, animate, set, animateMotion, animateTransform')) {
+        node.remove();
+        continue;
+      }
+      for (const { name, value } of Array.from(node.attributes)) {
+        if (/^on/i.test(name) || /^javascript:/i.test(value.replace(/[\t\r\n]/g, '').trimStart())) {
+          node.removeAttribute(name);
+        }
+      }
+      if (node.localName === 'template' && node.content) stripActiveContent(node.content);
+    }
+  }
+
+  function rememberPanel(id) {
+    try {
+      if (id === null) window.sessionStorage.removeItem(panelKey);
+      else window.sessionStorage.setItem(panelKey, id);
+    } catch {
+      // Storage can be disabled by the browser.
+    }
   }
 
   function init() {
@@ -27,6 +55,90 @@
     const root = document.documentElement;
     const collapseLabel = collapse.getAttribute('aria-label');
     let collapsed = false;
+    let active;
+
+    function panelEvent(state, id) {
+      document.dispatchEvent(new CustomEvent('harbor:dock:panel-' + state, { detail: { id } }));
+    }
+
+    function close() {
+      if (!active) return;
+      const { action, id, panel } = active;
+      active = null;
+      panel?.remove();
+      rememberPanel(null);
+      (action.hidden ? collapse : action).focus();
+      if (panel) panelEvent('close', id);
+    }
+
+    async function loadPanel(request, url) {
+      let html;
+      try {
+        const response = await window.fetch(url, {
+          credentials: 'same-origin',
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
+          mode: 'same-origin',
+          redirect: 'error',
+        });
+        if (active !== request) return;
+        if (response.status !== 200) throw new Error('Panel request failed');
+        html = await response.text();
+      } catch {
+        if (active === request) {
+          close();
+          window.location.href = request.action.href;
+        }
+        return;
+      }
+      if (active !== request) return;
+
+      const fragment = document.createElement('template');
+      fragment.innerHTML = html;
+      stripActiveContent(fragment.content);
+
+      const panel = document.createElement('section');
+      panel.setAttribute('data-slot', 'dock-panel');
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-modal', 'false');
+      panel.setAttribute('aria-label', request.action.getAttribute('aria-label'));
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Close';
+      button.addEventListener('click', close);
+      panel.append(button, fragment.content);
+
+      request.panel = panel;
+      document.body.append(panel);
+      rememberPanel(request.id);
+      button.focus();
+      panelEvent('open', request.id);
+    }
+
+    function open(id) {
+      if (active?.id === id) {
+        close();
+        return true;
+      }
+      const action = actions.find(item => item.dataset.dockAction === id);
+      const url = panelUrl(action?.dataset.panel);
+      if (!url) return false;
+
+      close();
+      // A close listener can start another request synchronously.
+      if (!active) {
+        active = { action, id };
+        loadPanel(active, url);
+      }
+      return true;
+    }
+
+    function activate(action) {
+      const id = action.dataset.dockAction;
+      const event = new CustomEvent('harbor:dock:action', { cancelable: true, detail: { id } });
+      if (document.dispatchEvent(event) && !open(id)) window.location.href = action.href;
+    }
+
+    window.Kit.dock = { open, close };
 
     function updateOffset() {
       root.style.setProperty('--dock-offset', nav.offsetHeight + 'px');
@@ -79,8 +191,13 @@
     });
 
     document.addEventListener('keydown', event => {
-      if (event.defaultPrevented || event.isComposing || event.repeat || modified(event)
-          || root.dataset.singleKeys === 'off' || !nav.offsetHeight
+      if (event.defaultPrevented || event.isComposing || event.repeat || modified(event)) return;
+      if (event.key === 'Escape' && active) {
+        event.preventDefault();
+        close();
+        return;
+      }
+      if (root.dataset.singleKeys === 'off' || !nav.offsetHeight
           || event.target.isContentEditable || event.target.closest?.('input, textarea, select, [contenteditable]')) return;
       const action = actions.find(item => item.dataset.key === event.key);
       if (!action) return;
@@ -90,6 +207,14 @@
     });
 
     if (window.ResizeObserver) new window.ResizeObserver(updateOffset).observe(nav);
+
+    let saved = null;
+    try {
+      saved = window.sessionStorage.getItem(panelKey);
+    } catch {
+      // The dock still opens panels without session storage.
+    }
+    if (saved !== null && !open(saved)) rememberPanel(null);
   }
 
   if (document.readyState === 'loading') {

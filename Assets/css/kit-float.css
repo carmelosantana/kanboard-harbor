@@ -215,7 +215,8 @@ body:has([data-popup-preset="dialog"][data-ending-style]):not(:has([data-popup-p
 [data-slot="dock"][data-collapsed] [data-dock-action],
 :root:has([data-slot="stage"]) [data-slot="dock"],
 :root:has(dialog[open]) [data-slot="dock"],
-:root:has(#modal-overlay) [data-slot="dock"] {
+:root:has(#modal-overlay) [data-slot="dock"],
+:root:has([data-slot="stage"], dialog[open], #modal-overlay) [data-slot="dock-panel"] {
   display: none;
 }
 
@@ -223,12 +224,31 @@ body:has([data-popup-preset="dialog"][data-ending-style]):not(:has([data-popup-p
   transform: rotate(180deg);
 }
 
+[data-slot="dock-panel"] {
+  position: fixed;
+  z-index: 11;
+  bottom: calc(var(--dock-offset, 0px) + var(--space-4, 1rem) + var(--space-2, .5rem));
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(360px, calc(100% - 2rem));
+  max-height: 70vh;
+  overflow: auto;
+  padding: var(--space-3, .75rem);
+  border: 1px solid var(--border, #ddd);
+  border-radius: var(--radius-lg, .5rem);
+  background: var(--popover, #fff);
+  color: var(--popover-foreground, #333);
+  box-shadow: var(--shadow-lg, 0 8px 24px #0005);
+}
+
 [data-slot="toaster"] {
   bottom: calc(var(--space-4, 1rem) + var(--dock-offset, 0px));
 }
 
 @media print {
-  [data-slot="dock"] {
+  [data-slot="dock"],
+  [data-slot="dock-panel"] {
     display: none;
   }
 }

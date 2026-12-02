@@ -6,18 +6,40 @@ import { createContext, runInContext } from 'node:vm';
 const core = readFileSync(new URL('../../Assets/js/kit.js', import.meta.url), 'utf8');
 const dock = readFileSync(new URL('../../Assets/js/kit-dock.js', import.meta.url), 'utf8');
 
-function harness({ collapsed, singleKeys } = {}) {
+const panelKey = 'harbor.dock.panel';
+const panelSlot = '[data-slot="dock-panel"]';
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+function harness({ collapsed, singleKeys, storedPanel, panelUrl = '/fixture/panel', respond } = {}) {
   const document = Object.assign(new EventTarget(), {
     readyState: 'loading',
     querySelector: selector => nav.matches(selector) ? nav : null,
-    querySelectorAll: () => [],
+    querySelectorAll: selector => body.querySelectorAll(selector),
+    createElement(tag) {
+      if (tag !== 'template') return element(tag);
+      return {
+        content: element('fragment'),
+        set innerHTML(html) {
+          // Model the inert template parser for the flat fragment fixtures below.
+          for (const [, name, attrs, content] of html.matchAll(/<(\w+)([^>]*)>(.*?)<\/\1>/gs)) {
+            const node = element(name, Object.fromEntries([...attrs.matchAll(/([\w-]+)="([^"]*)"/g)]
+              .map(([, key, value]) => [key, value])));
+            node.textContent = content;
+            this.content.append(node);
+          }
+        },
+      };
+    },
   });
 
   function element(tag, attrs = {}, dataset = {}, parent = null) {
     const attributes = new Map(Object.entries(attrs));
-    return Object.assign(new EventTarget(), {
+    const node = Object.assign(new EventTarget(), {
       dataset,
       hidden: false,
+      children: [],
+      localName: tag,
+      get attributes() { return Array.from(attributes, ([name, value]) => ({ name, value })); },
       getAttribute: name => attributes.get(name) ?? null,
       setAttribute: (name, value) => attributes.set(name, String(value)),
       toggleAttribute(name, enabled) {
@@ -25,19 +47,46 @@ function harness({ collapsed, singleKeys } = {}) {
         else attributes.delete(name);
       },
       hasAttribute: name => attributes.has(name),
+      removeAttribute: name => attributes.delete(name),
       matches(selector) {
         return selector.split(',').some(part => {
           const [, name, attr, value] = part.trim().match(/^([\w-]*)(?:\[([\w-]+)(?:="([^"]*)")?\])?$/) ?? [];
-          return name !== undefined && (!name || name === tag)
+          return part === '*' || name !== undefined && (!name || name === tag)
             && (!attr || attributes.has(attr) && (value === undefined || attributes.get(attr) === value));
         });
       },
-      closest(selector) { return this.matches(selector) ? this : parent?.closest(selector) ?? null; },
+      closest(selector) { return this.matches(selector) ? this : this.parentNode?.closest(selector) ?? null; },
+      append(...nodes) {
+        for (const child of nodes) {
+          if (child.localName === 'fragment') {
+            this.append(...child.children);
+          } else {
+            child.remove();
+            child.parentNode = this;
+            this.children.push(child);
+          }
+        }
+      },
+      remove() {
+        if (!this.parentNode) return;
+        this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1);
+        this.parentNode = null;
+      },
+      querySelectorAll(selector) {
+        return this.children.flatMap(child => [
+          ...(child.matches(selector) ? [child] : []),
+          ...child.querySelectorAll(selector),
+        ]);
+      },
+      querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; },
       focus() { document.activeElement = this; },
     });
+    parent?.append(node);
+    return node;
   }
 
   const body = element('body');
+  document.body = body;
   const rootStyle = new Map();
   document.documentElement = { dataset: { singleKeys }, style: { setProperty: (...args) => rootStyle.set(...args) } };
   const nav = element('nav', { 'data-slot': 'dock', 'aria-label': 'Quick actions' }, { slot: 'dock' }, body);
@@ -47,20 +96,33 @@ function harness({ collapsed, singleKeys } = {}) {
   }, { dockAction: 'fixture.nav' }, nav);
   navigate.href = '/navigate';
   const panel = element('a', {
-    href: '/fallback', 'data-dock-action': 'fixture.panel', 'aria-label': 'Panel', 'data-key': '=', 'data-panel': '/panel',
-  }, { dockAction: 'fixture.panel', key: '=', panel: '/panel' }, nav);
+    href: '/fallback', 'data-dock-action': 'fixture.panel', 'aria-label': 'Panel', 'data-key': '=', 'data-panel': panelUrl,
+  }, { dockAction: 'fixture.panel', key: '=', panel: panelUrl }, nav);
   panel.href = '/fallback';
+  const other = element('a', { 'data-dock-action': 'fixture.other', 'aria-label': 'Other' }, {
+    dockAction: 'fixture.other', panel: '/fixture/other',
+  }, nav);
+  other.href = '/other-fallback';
   const collapse = element('button', {
     'data-dock-collapse': '', 'aria-expanded': 'true', 'aria-label': 'Collapse quick actions',
   }, {}, nav);
-  nav.querySelectorAll = selector => [navigate, panel, collapse].filter(item => item.matches(selector));
-  nav.querySelector = selector => nav.querySelectorAll(selector)[0] ?? null;
   nav.contains = node => node.closest('[data-slot="dock"]') === nav;
   const storage = new Map([['harbor.dock.collapsed', collapsed]]);
-  const location = { href: '/current' };
+  const session = new Map(storedPanel === undefined ? [] : [[panelKey, storedPanel]]);
+  const location = { origin: 'https://kanboard.test', href: '/current' };
+  const requests = [];
   let resize;
   const window = {
     location,
+    sessionStorage: {
+      getItem: name => session.get(name) ?? null,
+      setItem: (name, value) => session.set(name, value),
+      removeItem: name => session.delete(name),
+    },
+    async fetch(url, options) {
+      requests.push([String(url), { ...options, headers: { ...options.headers } }]);
+      return respond ? respond(url) : { status: 200, text: async () => '<p>Panel content</p>' };
+    },
     localStorage: {
       getItem: name => storage.get(name) ?? null,
       setItem: (name, value) => storage.set(name, value),
@@ -79,13 +141,13 @@ function harness({ collapsed, singleKeys } = {}) {
     return event;
   }
 
-  const context = createContext({ window, document, CustomEvent });
+  const context = createContext({ window, document, CustomEvent, URL });
   runInContext(core, context);
   runInContext(dock, context);
   document.dispatchEvent(new Event('DOMContentLoaded'));
 
   return {
-    document, body, nav, navigate, panel, collapse, storage, location, rootStyle,
+    window, document, body, nav, navigate, panel, other, collapse, storage, session, location, rootStyle, requests,
     resize: () => resize(),
     click: (item, props) => send('click', element('i', {}, {}, item), { button: 0, ...props }),
     keydown: (target, props) => {
@@ -146,7 +208,7 @@ test('collapse toggles and persists', () => {
   assert.equal(reload.navigate.hidden, false);
 });
 
-test('single key runs its action', () => {
+test('single key runs its action', async () => {
   const h = harness();
   const actions = [];
   h.document.addEventListener('harbor:dock:action', event => actions.push(event.detail.id));
@@ -165,7 +227,9 @@ test('single key runs its action', () => {
   h.document.documentElement.dataset.singleKeys = 'on';
   assert.equal(h.keydown(h.body).defaultPrevented, true);
   assert.deepEqual(actions, ['fixture.panel']);
-  assert.equal(h.location.href, '/fallback');
+  await tick();
+  assert.equal(h.location.href, '/current');
+  assert.equal(h.requests.length, 1);
 });
 
 test('roving focus moves between dock actions with the arrow keys', () => {
@@ -185,4 +249,164 @@ test('toast offset tracks the dock height, including when hidden', () => {
   h.nav.offsetHeight = 0;
   h.resize();
   assert.equal(h.rootStyle.get('--dock-offset'), '0px');
+});
+
+test('open fetches the panel same-origin with the CSRF header', async () => {
+  const h = harness();
+  const opened = [];
+  h.document.addEventListener('harbor:dock:panel-open', event => opened.push(event.detail.id));
+
+  assert.equal(h.window.Kit.dock.open('fixture.panel'), true);
+  await tick();
+
+  assert.deepEqual(h.requests, [['/fixture/panel', {
+    credentials: 'same-origin',
+    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    mode: 'same-origin',
+    redirect: 'error',
+  }]]);
+  const panels = h.document.querySelectorAll(panelSlot);
+  assert.equal(panels.length, 1);
+  assert.equal(panels[0].localName, 'section');
+  assert.equal(panels[0].getAttribute('role'), 'dialog');
+  assert.equal(panels[0].getAttribute('aria-modal'), 'false');
+  assert.equal(panels[0].getAttribute('aria-label'), 'Panel');
+  assert.equal(panels[0].querySelector('button').textContent, 'Close');
+  assert.equal(panels[0].querySelector('p').textContent, 'Panel content');
+  assert.deepEqual(opened, ['fixture.panel']);
+  assert.equal(h.session.get(panelKey), 'fixture.panel');
+});
+
+test('refuses cross-origin and unknown ids', () => {
+  const h = harness();
+  assert.equal(h.window.Kit.dock.open('fixture.nav'), false);
+  assert.equal(h.window.Kit.dock.open('nope'), false);
+  for (const url of ['//evil.test', 'https://evil.test/x', '/\\evil.test/x', 'blob:https://kanboard.test/id']) {
+    h.panel.dataset.panel = url;
+    assert.equal(h.window.Kit.dock.open('fixture.panel'), false, url);
+  }
+  assert.deepEqual(h.requests, []);
+});
+
+test('non-200 falls back to route without reading the error body', async () => {
+  let read = false;
+  const h = harness({ respond: () => ({
+    status: 403,
+    text: async () => { read = true; return '<p>Forbidden</p>'; },
+  }) });
+  assert.equal(h.window.Kit.dock.open('fixture.panel'), true);
+  await tick();
+
+  assert.equal(read, false);
+  assert.equal(h.location.href, '/fallback');
+  assert.deepEqual(h.document.querySelectorAll(panelSlot), []);
+  assert.equal(h.session.has(panelKey), false);
+});
+
+test('scripts in the fragment never run', async () => {
+  const h = harness({ respond: () => ({
+    status: 200,
+    text: async () => '<script>window.pwned = 1</script><p onclick="window.pwned = 1">Safe text</p>'
+      + '<a href="javascript:window.pwned = 1">Link</a><iframe srcdoc="active content"></iframe>',
+  }) });
+  h.window.Kit.dock.open('fixture.panel');
+  await tick();
+
+  const [panel] = h.document.querySelectorAll(panelSlot);
+  assert.deepEqual(panel.querySelectorAll('script, iframe'), []);
+  assert.equal(panel.querySelector('p').textContent, 'Safe text');
+  assert.equal(panel.querySelector('p').hasAttribute('onclick'), false);
+  assert.equal(panel.querySelector('a').hasAttribute('href'), false);
+  assert.equal(h.window.pwned, undefined);
+});
+
+test('one panel, replace, toggle, escape, focus', async () => {
+  const h = harness();
+  const events = [];
+  for (const state of ['open', 'close']) {
+    h.document.addEventListener('harbor:dock:panel-' + state, event => events.push([state, event.detail.id]));
+  }
+
+  h.window.Kit.dock.open('fixture.panel');
+  await tick();
+  h.window.Kit.dock.open('fixture.other');
+  await tick();
+  const [other] = h.document.querySelectorAll(panelSlot);
+  assert.equal(h.document.querySelectorAll(panelSlot).length, 1);
+  assert.equal(other.getAttribute('aria-label'), 'Other');
+  assert.equal(h.document.activeElement, other.querySelector('button'));
+
+  assert.equal(h.window.Kit.dock.open('fixture.other'), true);
+  assert.deepEqual(h.document.querySelectorAll(panelSlot), []);
+  assert.equal(h.document.activeElement, h.other);
+  assert.equal(h.session.has(panelKey), false);
+  assert.equal(h.requests.length, 2);
+
+  h.window.Kit.dock.open('fixture.panel');
+  await tick();
+  const [panel] = h.document.querySelectorAll(panelSlot);
+  assert.equal(h.keydown(panel.querySelector('button'), { key: 'Escape' }).defaultPrevented, true);
+  assert.deepEqual(h.document.querySelectorAll(panelSlot), []);
+  assert.equal(h.document.activeElement, h.panel);
+  assert.equal(h.session.has(panelKey), false);
+
+  h.window.Kit.dock.open('fixture.panel');
+  await tick();
+  const [reopened] = h.document.querySelectorAll(panelSlot);
+  reopened.querySelector('button').dispatchEvent(new Event('click'));
+  assert.deepEqual(h.document.querySelectorAll(panelSlot), []);
+  assert.equal(h.document.activeElement, h.panel);
+  assert.equal(h.session.has(panelKey), false);
+  assert.deepEqual(events, [
+    ['open', 'fixture.panel'], ['close', 'fixture.panel'], ['open', 'fixture.other'],
+    ['close', 'fixture.other'], ['open', 'fixture.panel'], ['close', 'fixture.panel'],
+    ['open', 'fixture.panel'], ['close', 'fixture.panel'],
+  ]);
+});
+
+test('reopens after reload and clears stale ids', async () => {
+  const h = harness({ storedPanel: 'fixture.panel' });
+  await tick();
+  assert.equal(h.requests.length, 1);
+  assert.equal(h.document.querySelectorAll(panelSlot).length, 1);
+
+  for (const storedPanel of ['nope', 'fixture.nav', '']) {
+    const stale = harness({ storedPanel });
+    assert.deepEqual(stale.requests, []);
+    assert.equal(stale.session.has(panelKey), false);
+  }
+});
+
+test('click on a panel item opens the panel once the action event is allowed', async () => {
+  const h = harness();
+  h.document.addEventListener('harbor:dock:action', event => event.preventDefault(), { once: true });
+  assert.equal(h.click(h.panel).defaultPrevented, true);
+  assert.deepEqual(h.requests, []);
+
+  assert.equal(h.click(h.panel).defaultPrevented, true);
+  await tick();
+  assert.equal(h.requests.length, 1);
+  assert.equal(h.document.querySelectorAll(panelSlot).length, 1);
+  assert.equal(h.location.href, '/current');
+});
+
+test('superseded and closed requests cannot reopen a panel or navigate', async () => {
+  const pending = new Map();
+  const h = harness({ respond: url => new Promise(resolve => pending.set(url, resolve)) });
+  h.window.Kit.dock.open('fixture.panel');
+  h.window.Kit.dock.open('fixture.other');
+
+  pending.get('/fixture/other')({ status: 200, text: async () => '<p>Other content</p>' });
+  pending.get('/fixture/panel')({ status: 403 });
+  await tick();
+  assert.equal(h.location.href, '/current');
+  assert.equal(h.document.querySelectorAll(panelSlot).length, 1);
+  assert.equal(h.session.get(panelKey), 'fixture.other');
+
+  h.window.Kit.dock.open('fixture.panel');
+  h.window.Kit.dock.close();
+  pending.get('/fixture/panel')({ status: 200, text: async () => '<p>Late content</p>' });
+  await tick();
+  assert.deepEqual(h.document.querySelectorAll(panelSlot), []);
+  assert.equal(h.session.has(panelKey), false);
 });
