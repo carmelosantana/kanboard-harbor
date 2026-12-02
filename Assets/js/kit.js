@@ -3,6 +3,8 @@
 
     var menuItem = '[role="menuitem"]';
     var focusable = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
+    var keyboardWidget = '[role="menu"], [role="menubar"], [role="listbox"], [role="tree"], [role="grid"], '
+        + '[role="tablist"], [role="radiogroup"], [role="combobox"]';
     var popupStack = [];
     var tooltipStack = [];
     var popupRoles = { menu: 'menu', popover: 'dialog', dialog: 'dialog', tooltip: 'tooltip' };
@@ -531,14 +533,15 @@
 
     function guardSingleKeys(event) {
         if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || isShortcutField(event.target)) return;
-        // The question mark shortcut often requires Shift to type.
-        if (event.shiftKey && event.key !== '?') return;
+        if (event.target?.closest?.(keyboardWidget)) return;
+        if (event.key === ' ' && event.target?.closest?.('[role="button"], [role="switch"]')) return;
         if (/^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]$/u.test(event.key)) event.stopImmediatePropagation();
     }
 
     function openShortcutSheet(event) {
         if (event.key !== '?' || event.defaultPrevented || event.isComposing
             || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (document.documentElement?.dataset.singleKeys === 'off') return;
         if (isShortcutField(event.target)) return;
 
         var sheet = document.querySelector('[data-slot="shortcut-sheet"]');

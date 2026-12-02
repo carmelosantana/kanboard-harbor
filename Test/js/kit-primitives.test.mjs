@@ -15,6 +15,7 @@ function harness(singleKeys) {
     showModal() { this.open = true; },
   };
   const document = {
+    body: { closest: () => null },
     documentElement: { dataset: { singleKeys } },
     readyState: 'complete',
     querySelectorAll: () => [],
@@ -42,7 +43,7 @@ function harness(singleKeys) {
   new Function('window', 'document', src)(window, document);
 
   return {
-    sheet, writes, window, windowListeners,
+    sheet, writes, window, windowListeners, body: document.body,
     advance(ms) {
       time += ms;
       for (const [id, { fn, due }] of timers) {
@@ -63,7 +64,9 @@ function harness(singleKeys) {
         .sort((a, b) => Number(!!b.capture) - Number(!!a.capture));
       const handlers = [
         ...windowHandlers.filter(handler => handler.capture),
-        ...documentHandlers,
+        ...documentHandlers.filter(handler => handler.capture),
+        ...(event.target?.handlers ?? []),
+        ...documentHandlers.filter(handler => !handler.capture),
         ...windowHandlers.filter(handler => !handler.capture),
       ];
       for (const { listener } of handlers) {
@@ -155,7 +158,12 @@ test('single-key guard blocks printable shortcuts in the capture phase when swit
   h.window.addEventListener('keydown', () => { coreCalls++; });
   const target = { closest: () => null };
 
-  for (const attrs of [{ key: 'b' }, { key: '/' }, { key: '?', shiftKey: true }]) {
+  const blocked = [
+    { key: 'b' },
+    { key: '/' },
+    ...['/', '+', 'K', '?'].map(key => ({ key, shiftKey: true })),
+  ];
+  for (const attrs of blocked) {
     const event = await h.emit('keydown', { target, ...attrs });
     assert.equal(event.stoppedImmediately, true, attrs.key);
   }
@@ -168,7 +176,6 @@ test('single-key guard blocks printable shortcuts in the capture phase when swit
     { key: 'k', ctrlKey: true },
     { key: 'k', metaKey: true },
     { key: 'k', altKey: true },
-    { key: 'K', shiftKey: true },
     { key: 'b', isComposing: true },
     { key: 'b', target: { closest: selector => selector.includes('input') } },
     { key: 'b', target: { isContentEditable: true } },
@@ -178,6 +185,32 @@ test('single-key guard blocks printable shortcuts in the capture phase when swit
     assert.equal(event.stoppedImmediately, undefined, attrs.key);
   }
   assert.equal(coreCalls, allowed.length);
+});
+
+test('single-key guard preserves focus-scoped widget shortcuts when switched off', async () => {
+  const cases = [
+    ...['menu', 'menubar', 'listbox', 'tree', 'grid', 'tablist', 'radiogroup', 'combobox']
+      .map(role => ({ role, key: 'b' })),
+    { role: 'menu', key: '?' },
+    { role: 'button', key: ' ' },
+    { role: 'switch', key: ' ' },
+  ];
+  for (const { role, key } of cases) {
+    const h = harness('off');
+    const widget = { role };
+    let targetCalls = 0;
+    const target = {
+      closest: selector => selector.split(/,\s*/).includes(`[role="${role}"]`) ? widget : null,
+      handlers: [{ listener: () => { targetCalls++; } }],
+    };
+    const event = await h.emit('keydown', { key, target });
+    assert.equal(event.stoppedImmediately, undefined, role);
+    assert.equal(targetCalls, 1, role);
+    assert.equal(h.sheet.open, false, role);
+
+    const bodyEvent = await h.emit('keydown', { key, target: h.body });
+    assert.equal(bodyEvent.stoppedImmediately, true, role);
+  }
 });
 
 test('single-key guard lets shortcuts through when switched on', async () => {
