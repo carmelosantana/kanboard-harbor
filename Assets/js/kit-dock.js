@@ -5,6 +5,7 @@
   const collapseSelector = '[data-dock-collapse]';
   const storageKey = 'harbor.dock.collapsed';
   const panelKey = 'harbor.dock.panel';
+  const urlAttribute = /^(href|src|action|formaction|xlink:href)$/i;
 
   function modified(event) {
     return event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
@@ -28,7 +29,8 @@
         continue;
       }
       for (const { name, value } of Array.from(node.attributes)) {
-        if (/^on/i.test(name) || /^javascript:/i.test(value.replace(/[\t\r\n]/g, '').trimStart())) {
+        if (/^on/i.test(name)
+            || (urlAttribute.test(name) && /^javascript:/i.test(value.replace(/[\t\r\n]/g, '').trimStart()))) {
           node.removeAttribute(name);
         }
       }
@@ -84,10 +86,14 @@
         if (response.status !== 200) throw new Error('Panel request failed');
         html = await response.text();
       } catch {
-        if (active === request) {
-          close();
-          window.location.href = request.action.href;
+        if (active !== request) return;
+        if (request.restoring) {
+          active = null;
+          rememberPanel(null);
+          return;
         }
+        close();
+        window.location.href = request.action.href;
         return;
       }
       if (active !== request) return;
@@ -110,11 +116,15 @@
       request.panel = panel;
       document.body.append(panel);
       rememberPanel(request.id);
-      button.focus();
+      if (!request.restoring) button.focus();
       panelEvent('open', request.id);
     }
 
     function open(id) {
+      return openPanel(id, false);
+    }
+
+    function openPanel(id, restoring) {
       if (active?.id === id) {
         close();
         return true;
@@ -126,7 +136,7 @@
       close();
       // A close listener can start another request synchronously.
       if (!active) {
-        active = { action, id };
+        active = { action, id, restoring };
         loadPanel(active, url);
       }
       return true;
@@ -192,9 +202,13 @@
 
     document.addEventListener('keydown', event => {
       if (event.defaultPrevented || event.isComposing || event.repeat || modified(event)) return;
-      if (event.key === 'Escape' && active) {
-        event.preventDefault();
-        close();
+      if (event.key === 'Escape') {
+        const panel = active?.panel;
+        const focused = document.activeElement;
+        if (panel && (panel.contains(focused) || nav.contains(focused))) {
+          event.preventDefault();
+          close();
+        }
         return;
       }
       if (root.dataset.singleKeys === 'off' || !nav.offsetHeight
@@ -214,7 +228,7 @@
     } catch {
       // The dock still opens panels without session storage.
     }
-    if (saved !== null && !open(saved)) rememberPanel(null);
+    if (saved !== null && !openPanel(saved, true)) rememberPanel(null);
   }
 
   if (document.readyState === 'loading') {

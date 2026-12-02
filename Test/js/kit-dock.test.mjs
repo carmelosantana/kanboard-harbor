@@ -10,7 +10,7 @@ const panelKey = 'harbor.dock.panel';
 const panelSlot = '[data-slot="dock-panel"]';
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function harness({ collapsed, singleKeys, storedPanel, panelUrl = '/fixture/panel', respond } = {}) {
+function harness({ collapsed, singleKeys, storedPanel, panelUrl = '/fixture/panel', respond, autofocus = false } = {}) {
   const document = Object.assign(new EventTarget(), {
     readyState: 'loading',
     querySelector: selector => nav.matches(selector) ? nav : null,
@@ -56,6 +56,9 @@ function harness({ collapsed, singleKeys, storedPanel, panelUrl = '/fixture/pane
         });
       },
       closest(selector) { return this.matches(selector) ? this : this.parentNode?.closest(selector) ?? null; },
+      contains(target) {
+        return this === target || this.children.some(child => child.contains(target));
+      },
       append(...nodes) {
         for (const child of nodes) {
           if (child.localName === 'fragment') {
@@ -106,7 +109,8 @@ function harness({ collapsed, singleKeys, storedPanel, panelUrl = '/fixture/pane
   const collapse = element('button', {
     'data-dock-collapse': '', 'aria-expanded': 'true', 'aria-label': 'Collapse quick actions',
   }, {}, nav);
-  nav.contains = node => node.closest('[data-slot="dock"]') === nav;
+  const textarea = element('textarea', {}, {}, body);
+  if (autofocus) textarea.focus();
   const storage = new Map([['harbor.dock.collapsed', collapsed]]);
   const session = new Map(storedPanel === undefined ? [] : [[panelKey, storedPanel]]);
   const location = { origin: 'https://kanboard.test', href: '/current' };
@@ -147,7 +151,7 @@ function harness({ collapsed, singleKeys, storedPanel, panelUrl = '/fixture/pane
   document.dispatchEvent(new Event('DOMContentLoaded'));
 
   return {
-    window, document, body, nav, navigate, panel, other, collapse, storage, session, location, rootStyle, requests,
+    window, document, body, nav, navigate, panel, other, collapse, storage, session, location, rootStyle, requests, textarea,
     resize: () => resize(),
     click: (item, props) => send('click', element('i', {}, {}, item), { button: 0, ...props }),
     keydown: (target, props) => {
@@ -272,6 +276,7 @@ test('open fetches the panel same-origin with the CSRF header', async () => {
   assert.equal(panels[0].getAttribute('aria-modal'), 'false');
   assert.equal(panels[0].getAttribute('aria-label'), 'Panel');
   assert.equal(panels[0].querySelector('button').textContent, 'Close');
+  assert.equal(h.document.activeElement, panels[0].querySelector('button'));
   assert.equal(panels[0].querySelector('p').textContent, 'Panel content');
   assert.deepEqual(opened, ['fixture.panel']);
   assert.equal(h.session.get(panelKey), 'fixture.panel');
@@ -303,7 +308,7 @@ test('non-200 falls back to route without reading the error body', async () => {
   assert.equal(h.session.has(panelKey), false);
 });
 
-test('scripts in the fragment never run', async () => {
+test('removes scripts and executable attributes from the fragment', async () => {
   const h = harness({ respond: () => ({
     status: 200,
     text: async () => '<script>window.pwned = 1</script><p onclick="window.pwned = 1">Safe text</p>'
@@ -317,7 +322,20 @@ test('scripts in the fragment never run', async () => {
   assert.equal(panel.querySelector('p').textContent, 'Safe text');
   assert.equal(panel.querySelector('p').hasAttribute('onclick'), false);
   assert.equal(panel.querySelector('a').hasAttribute('href'), false);
-  assert.equal(h.window.pwned, undefined);
+});
+
+test('preserves non-URL attributes with a javascript: prefix', async () => {
+  const h = harness({ respond: () => ({
+    status: 200,
+    text: async () => '<a title="javascript: tips" href="javascript:void(0)">Link</a>',
+  }) });
+  h.window.Kit.dock.open('fixture.panel');
+  await tick();
+
+  const [panel] = h.document.querySelectorAll(panelSlot);
+  const link = panel.querySelector('a');
+  assert.equal(link.getAttribute('title'), 'javascript: tips');
+  assert.equal(link.hasAttribute('href'), false);
 });
 
 test('one panel, replace, toggle, escape, focus', async () => {
@@ -364,17 +382,41 @@ test('one panel, replace, toggle, escape, focus', async () => {
   ]);
 });
 
-test('reopens after reload and clears stale ids', async () => {
-  const h = harness({ storedPanel: 'fixture.panel' });
+test('Escape leaves a panel open when focus is outside and closes it from the dock', async () => {
+  const h = harness();
+  h.window.Kit.dock.open('fixture.panel');
+  await tick();
+
+  assert.equal(h.keydown(h.textarea, { key: 'Escape' }).defaultPrevented, false);
+  assert.equal(h.document.querySelectorAll(panelSlot).length, 1);
+  assert.equal(h.document.activeElement, h.textarea);
+
+  assert.equal(h.keydown(h.collapse, { key: 'Escape' }).defaultPrevented, true);
+  assert.deepEqual(h.document.querySelectorAll(panelSlot), []);
+});
+
+test('reopens after reload without moving focus and clears stale ids', async () => {
+  const h = harness({ storedPanel: 'fixture.panel', autofocus: true });
   await tick();
   assert.equal(h.requests.length, 1);
   assert.equal(h.document.querySelectorAll(panelSlot).length, 1);
+  assert.equal(h.document.activeElement, h.textarea);
 
   for (const storedPanel of ['nope', 'fixture.nav', '']) {
     const stale = harness({ storedPanel });
     assert.deepEqual(stale.requests, []);
     assert.equal(stale.session.has(panelKey), false);
   }
+});
+
+test('failed restore clears the saved panel without navigating or moving focus', async () => {
+  const h = harness({ storedPanel: 'fixture.panel', autofocus: true, respond: () => ({ status: 403 }) });
+  await tick();
+
+  assert.equal(h.location.href, '/current');
+  assert.equal(h.session.has(panelKey), false);
+  assert.equal(h.document.activeElement, h.textarea);
+  assert.deepEqual(h.document.querySelectorAll(panelSlot), []);
 });
 
 test('click on a panel item opens the panel once the action event is allowed', async () => {
