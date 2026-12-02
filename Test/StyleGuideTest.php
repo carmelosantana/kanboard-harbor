@@ -83,6 +83,32 @@ class StyleGuideTest extends Base
         (new Runner($this->container))->execute();
     }
 
+    public function testDockSection(): void
+    {
+        $xpath = $this->renderStyleGuide();
+        $sections = $xpath->query("//section[h3[normalize-space(.)='Quick actions dock']]");
+        $this->assertSame(1, $sections->length, 'Quick actions dock');
+        $section = $sections->item(0);
+
+        $preview = $xpath->query('.//iframe/@srcdoc', $section)->item(0);
+        $this->assertNotNull($preview, 'live dock preview');
+
+        $document = new DOMDocument();
+        $document->loadHTML($preview->nodeValue, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $demo = new DOMXPath($document);
+        $docks = $demo->query("//nav[@data-slot='dock'][@data-demo][@aria-label='Quick actions']");
+        $this->assertSame(1, $docks->length);
+        $dock = $docks->item(0);
+        $this->assertSame(2, $demo->query('./a[@data-dock-action][@href][@aria-label]', $dock)->length);
+        $this->assertSame(1, $demo->query('./button[@data-dock-collapse][@aria-expanded]', $dock)->length);
+
+        $code = $xpath->query('.//pre/code', $section);
+        $this->assertSame(1, $code->length);
+        foreach (['kit:actions', 'reckoner.open', "'slot' => 'dock'", "'icon'", "'panel'"] as $snippet) {
+            $this->assertStringContainsString($snippet, $code->item(0)->textContent);
+        }
+    }
+
     public function testStyleGuideRendersTheMediaContract(): void
     {
         $xpath = $this->renderStyleGuide();

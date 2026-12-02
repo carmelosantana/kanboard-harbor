@@ -21,7 +21,7 @@ succeeds **ShadcnTheme**, which it replaces (`"replaces": ["ShadcnTheme"]`).
 | **Operations** (`ops`) | Status badges with icons and words, data tables, job step lists, service tiles, SSE log viewers, and approval countdowns. |
 | **Navigation** (`nav`) | Collapsible breadcrumbs and a date-range picker with relative presets and a custom calendar. The app shell and deferred skeletons are in kit core. |
 | **Media** (`media`) | Poster and album grids, scrolling strips, media cards, a dark hero, and a pager, styled over a frozen `data-slot` markup contract. Player video and audio fill the stage. |
-| **Actions** | Plugins register actions through the `kit:actions` hook, and Harbor's own routes re-check permission through the registry on every run. Harbor renders its subtask actions as a menu. General plugin action menus and the `/` palette come in a later phase (spec D11). |
+| **Actions** | Plugins register actions through the `kit:actions` hook for the [quick actions dock](docs/dock.md) on desktop and the **Quick** tab on phones. Harbor renders its subtask actions as a menu and re-checks permission on its own action routes. |
 | **Subtask status** | Clicking a subtask's checkbox opens a menu: Mark done, Start working, Back to todo. Each choice sets one status, with no cycling. Timers start and stop as in core. The row locks while the request is in flight, and an Undo toast follows. |
 
 ## Requirements
@@ -56,6 +56,7 @@ The optional `states_from` map supplies the state names Harbor evaluates against
 | `board` | Floating task cards, sticky column headers, and WIP limit cues. |
 | `activity` | Activity rows and heatmaps. |
 | `float` | Floating stages and controls, and typed confirmation. |
+| `dock` | Quick actions dock, floating panels, and action shortcuts. See the [dock guide](docs/dock.md). |
 | `chat` | Chat threads, message bubbles, tool chips, and the composer. |
 | `charts` | Stat tiles, sparklines, line charts with a readable table, and capacity usage bars. |
 | `ops` | Status badges, data tables, step lists, service tiles, SSE log viewers, and approval countdowns. |
@@ -63,7 +64,7 @@ The optional `states_from` map supplies the state names Harbor evaluates against
 | `media` | Media grids and strips, media cards, the hero, and the pager (CSS only; write the contract markup yourself). |
 | `panes` | Resizable source, list and reader panes with keyboard navigation, responsive layouts, and view preferences. |
 | `settings` | Split and indexed admin settings layouts, field widths, validation, and a shared save bar. |
-| `phone` | Phone layouts for core pages, bottom navigation, a board column switcher, and a plugin hook for the Me sheet. See the [phone kit guide](docs/phone-kit.md). |
+| `phone` | Phone layouts for core pages, bottom navigation with the Quick sheet, a board column switcher, and a plugin hook for the Me sheet. See the [phone kit guide](docs/phone-kit.md). |
 
 Request surface assets from `initialize()` with a `kit:modules` listener. Return module names for
 the routes that render those components and an empty array elsewhere. Core controllers have a
@@ -75,7 +76,7 @@ $this->hook->on('kit:modules', static fn (string $controller, ?string $plugin): 
 );
 ```
 
-Harbor registers each requested asset once per page. The `chat` and `media` modules also load `float`.
+Harbor registers each requested asset once per page. The `chat`, `dock` and `media` modules also load `float`.
 Tokens and kit core are available on every page with Harbor enabled.
 
 The `media` module has no PHP helpers. Write its markup in your own templates, following the frozen

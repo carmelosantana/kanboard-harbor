@@ -4,6 +4,8 @@ Harbor loads the `phone` module through `ModuleLoader` on signed-in pages, sign-
 
 The phone layout applies at `@media (max-width: 640px)`. It covers the dashboard, board, task view, quick task creation, search, sign-in and two-factor authentication. Settings and admin content retains its desktop layout. The signed-in tab bar reserves space at the bottom of the page, including the bottom safe-area inset. Pwa manages the viewport meta tag.
 
+The tabs are **Dashboard**, **Boards**, **Search**, **New**, **Quick** and **Me**. **Quick** appears between **New** and **Me** when the user has at least one permitted [dock action](dock.md) with `phone` enabled. Its sheet shows those actions in dock order. Panel actions open full-screen and link-only actions navigate to their routes.
+
 ## Add an app link
 
 Register a no-argument listener for `harbor:phone:tabs` in your plugin's `initialize()`.
@@ -44,7 +46,7 @@ Both return an array with `light` and `dark` keys. Each value is a lowercase six
 | --- | --- |
 | `tab-bar` | The bottom navigation landmark with `aria-label="Main"`. Its height uses `--tab-bar-h` and the bottom safe-area inset. |
 | `tab` | A link or sheet button inside the bar. `data-tab` identifies the tab. The active tab has `aria-current="page"`. Sheet buttons identify their dialog with `aria-controls`. |
-| `phone-sheet` | A dialog opened by the tab bar. `harbor-phone-me` holds the user menu (`data-part="menu"`) and optional Apps list (`data-part="apps"`). `harbor-phone-new` holds the project picker (`data-part="projects"`) under **New task in**. |
+| `phone-sheet` | A dialog opened by the tab bar. `harbor-phone-me` holds the user menu (`data-part="menu"`) and optional Apps list (`data-part="apps"`). `harbor-phone-new` holds the project picker (`data-part="projects"`) under **New task in**. The **Quick** tab (`data-tab="quick"`) controls `harbor-phone-quick`, the **Quick actions** sheet. |
 | `column-switcher` | The board control with `data-part="prev"` and `data-part="next"` buttons labelled **Previous column** and **Next column**, and `data-part="label"` and `data-part="count"` showing the current column and task count. |
 
 See static examples in **Settings → Harbor → Style guide → Phone**.

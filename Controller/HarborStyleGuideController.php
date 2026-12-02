@@ -115,6 +115,10 @@ class HarborStyleGuideController extends BaseController
             'to' => is_string($to) ? $to : null,
             'mailItems' => self::MAIL_ITEMS,
             'chatItems' => self::CHAT_ITEMS,
+            'dockDemoActions' => [
+                'calculator' => t('Calculator example'),
+                'inbox' => t('Inbox example'),
+            ],
         ]));
     }
 }
