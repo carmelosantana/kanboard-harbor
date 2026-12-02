@@ -533,9 +533,26 @@
 
     function guardSingleKeys(event) {
         if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || isShortcutField(event.target)) return;
-        if (event.target?.closest?.(keyboardWidget)) return;
-        if (event.key === ' ' && event.target?.closest?.('[role="button"], [role="switch"]')) return;
-        if (/^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]$/u.test(event.key)) event.stopImmediatePropagation();
+        if (!/^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]$/u.test(event.key)) return;
+
+        var widget = event.target?.closest?.(keyboardWidget);
+        if (!widget && event.key === ' ') widget = event.target?.closest?.('[role="button"], [role="switch"]');
+        if (!widget) {
+            event.stopImmediatePropagation();
+            return;
+        }
+
+        // Let the widget handle this key before stopping it at the widget root.
+        function stopAtWidget(keydown) {
+            if (keydown !== event) return;
+            keydown.stopPropagation();
+            widget.removeEventListener('keydown', stopAtWidget);
+            window.clearTimeout(cleanup);
+        }
+        widget.addEventListener('keydown', stopAtWidget);
+        var cleanup = window.setTimeout(function () {
+            widget.removeEventListener('keydown', stopAtWidget);
+        }, 0);
     }
 
     function openShortcutSheet(event) {

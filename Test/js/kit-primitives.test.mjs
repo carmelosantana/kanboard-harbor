@@ -4,9 +4,21 @@ import { readFileSync } from 'node:fs';
 
 const src = readFileSync(new URL('../../Assets/js/kit.js', import.meta.url), 'utf8');
 
+function eventTarget() {
+  const listeners = [];
+  return {
+    listeners,
+    addEventListener(type, listener, options) {
+      listeners.push({ type, listener, capture: options === true, once: options?.once });
+    },
+    removeEventListener(type, listener) {
+      const index = listeners.findIndex(handler => handler.type === type && handler.listener === listener);
+      if (index !== -1) listeners.splice(index, 1);
+    },
+  };
+}
+
 function harness(singleKeys) {
-  const listeners = new Map();
-  const windowListeners = [];
   const timers = new Map();
   const writes = [];
   let time = 0;
@@ -15,6 +27,7 @@ function harness(singleKeys) {
     showModal() { this.open = true; },
   };
   const document = {
+    ...eventTarget(),
     body: { closest: () => null },
     documentElement: { dataset: { singleKeys } },
     readyState: 'complete',
@@ -23,15 +36,9 @@ function harness(singleKeys) {
       assert.equal(selector, '[data-slot="shortcut-sheet"]');
       return sheet;
     },
-    addEventListener(type, listener, capture) {
-      if (!listeners.has(type)) listeners.set(type, []);
-      listeners.get(type).push({ listener, capture });
-    },
   };
   const window = {
-    addEventListener(type, listener, capture) {
-      windowListeners.push({ type, listener, capture });
-    },
+    ...eventTarget(),
     navigator: { clipboard: { async writeText(value) { writes.push(value); } } },
     setTimeout(fn, delay) {
       const id = Symbol();
@@ -43,7 +50,7 @@ function harness(singleKeys) {
   new Function('window', 'document', src)(window, document);
 
   return {
-    sheet, writes, window, windowListeners, body: document.body,
+    sheet, writes, window, document, body: document.body,
     advance(ms) {
       time += ms;
       for (const [id, { fn, due }] of timers) {
@@ -59,20 +66,25 @@ function harness(singleKeys) {
         stopImmediatePropagation() { this.stoppedImmediately = true; },
         ...attrs,
       };
-      const windowHandlers = windowListeners.filter(handler => handler.type === type);
-      const documentHandlers = [...(listeners.get(type) ?? [])]
-        .sort((a, b) => Number(!!b.capture) - Number(!!a.capture));
-      const handlers = [
-        ...windowHandlers.filter(handler => handler.capture),
-        ...documentHandlers.filter(handler => handler.capture),
-        ...(event.target?.handlers ?? []),
-        ...documentHandlers.filter(handler => !handler.capture),
-        ...windowHandlers.filter(handler => !handler.capture),
+      const phases = [
+        [window, true],
+        [document, true],
+        [event.target, false],
+        [event.target?.parent, false],
+        [document, false],
+        [window, false],
       ];
-      for (const { listener } of handlers) {
-        if (event.stoppedImmediately) break;
-        await listener(event);
+      const results = [];
+      for (const [node, capture] of phases) {
+        if (event.stopped || event.stoppedImmediately) break;
+        const handlers = node?.listeners?.filter(handler => handler.type === type && handler.capture === capture) ?? [];
+        for (const { listener, once } of handlers) {
+          if (event.stoppedImmediately) break;
+          if (once) node.removeEventListener(type, listener);
+          results.push(listener(event));
+        }
       }
+      await Promise.all(results);
       return event;
     },
   };
@@ -169,7 +181,7 @@ test('single-key guard blocks printable shortcuts in the capture phase when swit
   }
   assert.equal(h.sheet.open, false);
   assert.equal(coreCalls, 0);
-  assert.ok(h.windowListeners.some(handler => handler.type === 'keydown' && handler.capture === true));
+  assert.ok(h.window.listeners.some(handler => handler.type === 'keydown' && handler.capture === true));
 
   const allowed = [
     ...['Escape', 'Tab', 'ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].map(key => ({ key })),
@@ -197,20 +209,52 @@ test('single-key guard preserves focus-scoped widget shortcuts when switched off
   ];
   for (const { role, key } of cases) {
     const h = harness('off');
-    const widget = { role };
+    let coreCalls = 0;
+    h.window.addEventListener('keydown', () => { coreCalls++; });
+    h.document.addEventListener('keydown', () => { coreCalls++; });
     let targetCalls = 0;
-    const target = {
+    const widget = {
+      ...eventTarget(),
       closest: selector => selector.split(/,\s*/).includes(`[role="${role}"]`) ? widget : null,
-      handlers: [{ listener: () => { targetCalls++; } }],
     };
+    const target = key === ' ' ? widget : { parent: widget, closest: widget.closest };
+    widget.addEventListener('keydown', () => { targetCalls++; });
+
     const event = await h.emit('keydown', { key, target });
     assert.equal(event.stoppedImmediately, undefined, role);
     assert.equal(targetCalls, 1, role);
+    assert.equal(coreCalls, 0, role);
     assert.equal(h.sheet.open, false, role);
 
     const bodyEvent = await h.emit('keydown', { key, target: h.body });
     assert.equal(bodyEvent.stoppedImmediately, true, role);
+    assert.equal(coreCalls, 0, role);
   }
+});
+
+test('single-key guard cleans up when a descendant stops propagation before the widget root', async () => {
+  const h = harness('off');
+  let coreCalls = 0;
+  h.window.addEventListener('keydown', () => { coreCalls++; });
+  h.document.addEventListener('keydown', () => { coreCalls++; });
+  const widget = eventTarget();
+  const target = { ...eventTarget(), parent: widget, closest: selector => selector.includes('[role="menu"]') ? widget : null };
+  target.addEventListener('keydown', event => {
+    if (event.key === 'b') event.stopPropagation();
+  });
+
+  await h.emit('keydown', { key: 'b', target });
+  assert.equal(coreCalls, 0);
+  await h.emit('keydown', { key: 'Escape', target });
+  assert.equal(coreCalls, 2);
+
+  await h.emit('keydown', { key: 'b', target });
+  h.advance(0);
+  assert.equal(widget.listeners.length, 0);
+
+  const bodyEvent = await h.emit('keydown', { key: 'Escape', target: h.body });
+  assert.equal(bodyEvent.stopped, undefined);
+  assert.equal(coreCalls, 4);
 });
 
 test('single-key guard lets shortcuts through when switched on', async () => {
