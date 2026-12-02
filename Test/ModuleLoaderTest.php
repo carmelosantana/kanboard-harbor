@@ -142,6 +142,16 @@ class ModuleLoaderTest extends Base
         ];
     }
 
+    public function testDockPullsFloat(): void
+    {
+        $hook = new Hook();
+        $hook->on('kit:modules', static fn (): array => ['dock']);
+
+        (new ModuleLoader($hook, $this->container['logger']))->register('DashboardController', null);
+
+        $this->assertAssets($hook, ['float'], ['float', 'dock']);
+    }
+
     public function testNonStringModuleNamesAreSkippedWithoutAPhpError(): void
     {
         $hook = new Hook();

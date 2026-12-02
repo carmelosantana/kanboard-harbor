@@ -16,6 +16,7 @@ class AssetContractTest extends Base
     private const GLOBAL_JS = ['plugins/Harbor/Assets/js/kit.js'];
     private const GLOBAL_GZIP_BUDGET = 20_000;
     private const PHONE_GZIP_BUDGET = 6_000;
+    private const DOCK_GZIP_BUDGET = 3_000;
 
     public function testGlobalAssetsAndGzipBudget(): void
     {
@@ -48,6 +49,13 @@ class AssetContractTest extends Base
 
         $this->assertSame(6_000, self::PHONE_GZIP_BUDGET);
         $this->assertLessThanOrEqual(self::PHONE_GZIP_BUDGET, $bytes);
+    }
+
+    public function testDockScriptBudget(): void
+    {
+        $file = dirname(__DIR__) . '/Assets/js/kit-dock.js';
+        $this->assertFileExists($file);
+        $this->assertLessThanOrEqual(self::DOCK_GZIP_BUDGET, strlen(gzencode(file_get_contents($file), 9)));
     }
 
     /** @dataProvider routes */

@@ -65,6 +65,9 @@ class Plugin extends Base
         $this->hook->on('kit:modules', fn (string $controller): array =>
             $this->userSession->isLogged() || in_array($controller, ['AuthController', 'TwoFactorController'], true) ? ['phone'] : []
         );
+        $this->hook->on('kit:modules', fn (string $controller): array =>
+            $this->dockActions($controller) === [] ? [] : ['dock']
+        );
         $this->hook->on('harbor:phone:tabs', fn (): array => [
             'id' => 'inbox',
             'label' => t('Inbox'),
@@ -86,6 +89,7 @@ class Plugin extends Base
         $this->hook->on('template:config:sidebar', ['template' => 'Harbor:config/sidebar']);
         $this->template->hook->attach('template:dashboard:sidebar', 'Harbor:dashboard/sidebar');
         $this->template->hook->attachCallable('template:layout:bottom', 'Harbor:kit/tab_bar', $this->phoneTabContext(...));
+        $this->template->hook->attachCallable('template:layout:bottom', 'Harbor:kit/dock', $this->dockContext(...));
         $this->template->hook->attach('template:subtask:table:header:before-timetracking', 'Harbor:subtask/row_actions', ['header' => true]);
         $this->template->hook->attachCallable(
             'template:subtask:table:rows',
@@ -102,6 +106,55 @@ class Plugin extends Base
         
         // Add custom routes
         $this->addRoutes();
+    }
+
+    private function dockActions(string $controller): array
+    {
+        if (!$this->userSession->isLogged()) {
+            return [];
+        }
+
+        $hidden = match ($controller) {
+            'AuthController', 'TwoFactorController', 'ExportController' => true,
+            'BoardViewController', 'TaskViewController' => $this->router->getAction() === 'readonly',
+            default => false,
+        };
+
+        return $hidden ? [] : $this->container['harborActionRegistry']->forDock($this->userSession->getAll());
+    }
+
+    private function dockContext(): array
+    {
+        $actions = [];
+        foreach ($this->dockActions($this->router->getController()) as $action) {
+            $href = $this->dockHref($action['route']);
+            if ($href === null) {
+                continue;
+            }
+
+            $action['route'] = $href;
+            $action['panel'] = isset($action['panel']) ? $this->dockHref($action['panel']) : null;
+            $actions[] = $action;
+        }
+
+        return ['actions' => $actions];
+    }
+
+    private function dockHref(array|string $route): ?string
+    {
+        if (is_string($route)) {
+            return $route;
+        }
+
+        $controller = $route['controller'] ?? $route[0] ?? null;
+        $action = $route['action'] ?? $route[1] ?? null;
+        if (!is_string($controller) || !is_string($action)) {
+            return null;
+        }
+
+        $params = array_diff_key($route, [0 => true, 1 => true, 'controller' => true, 'action' => true]);
+        // Core's href() escapes query separators. The template escapes the complete attribute.
+        return str_replace('&amp;', '&', $this->helper->url->href($controller, $action, $params));
     }
 
     private function phoneTabContext(): array
