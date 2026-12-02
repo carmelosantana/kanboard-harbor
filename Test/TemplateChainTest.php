@@ -202,6 +202,36 @@ class TemplateChainTest extends Base
         ];
     }
 
+    /** @dataProvider singleKeyPreferences */
+    public function testSingleKeyPreferenceIsRenderedInTheLayoutAndThemeMenu(?string $preference, string $mode): void
+    {
+        $this->container['userSession']->initialize($this->container['userModel']->getById(1));
+        if ($preference !== null) {
+            $this->container['userMetadataModel']->save(1, ['kit.single_keys' => $preference]);
+        }
+        $this->container['route']->enable();
+        $this->registerHarbor();
+
+        $layout = $this->renderLayout();
+        $this->assertMatchesRegularExpression('~<html\b[^>]* data-single-keys="' . $mode . '"~', $layout);
+
+        $document = new DOMDocument();
+        $document->loadHTML($this->container['template']->render('header/user_dropdown'), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new DOMXPath($document);
+        $group = '//details[@class="harbor-theme-toggle"]/form/div[@role="group" and @aria-label="Keyboard"]';
+        $this->assertStringContainsString('Single-key shortcuts', $xpath->evaluate("string($group)"));
+        foreach (['on' => 'On', 'off' => 'Off'] as $value => $label) {
+            $button = "$group/button[normalize-space()='$label' and @type='submit']";
+            $this->assertMatchesRegularExpression('~(?:^|/)harbor/keys/' . $value . '$~', $xpath->evaluate("string($button/@formaction)"));
+            $this->assertSame($value === $mode ? 'true' : 'false', $xpath->evaluate("string($button/@aria-pressed)"));
+        }
+    }
+
+    public static function singleKeyPreferences(): array
+    {
+        return ['unset' => [null, 'on'], 'enabled' => ['1', 'on'], 'disabled' => ['0', 'off']];
+    }
+
     public function testAutoLayoutLoadsOneBlockingScriptImmediatelyAfterCriticalCss(): void
     {
         $this->container['configModel']->save(['harbor_guest_theme' => 'auto']);

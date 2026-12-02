@@ -525,10 +525,21 @@
         copyFeedback.set(button, { label: label, timer: timer });
     }
 
+    function isShortcutField(target) {
+        return target?.isContentEditable || target?.closest?.('input, textarea, select');
+    }
+
+    function guardSingleKeys(event) {
+        if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || isShortcutField(event.target)) return;
+        // The question mark shortcut often requires Shift to type.
+        if (event.shiftKey && event.key !== '?') return;
+        if (/^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]$/u.test(event.key)) event.stopImmediatePropagation();
+    }
+
     function openShortcutSheet(event) {
         if (event.key !== '?' || event.defaultPrevented || event.isComposing
             || event.ctrlKey || event.metaKey || event.altKey) return;
-        if (event.target.isContentEditable || event.target.closest?.('input, textarea, select')) return;
+        if (isShortcutField(event.target)) return;
 
         var sheet = document.querySelector('[data-slot="shortcut-sheet"]');
         if (!sheet || window.KB?.modal?.isOpen()) return;
@@ -540,6 +551,9 @@
     }
 
     if (document.readyState) {
+        if (document.documentElement?.dataset.singleKeys === 'off') {
+            window.addEventListener('keydown', guardSingleKeys, true);
+        }
         document.addEventListener('click', function (event) { openSubtaskMenu(event, false); }, true);
         document.addEventListener('contextmenu', function (event) { openSubtaskMenu(event, true); }, true);
         document.addEventListener('click', copyText);

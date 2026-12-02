@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs';
 
 const src = readFileSync(new URL('../../Assets/js/kit.js', import.meta.url), 'utf8');
 
-function harness() {
+function harness(singleKeys) {
   const listeners = new Map();
+  const windowListeners = [];
   const timers = new Map();
   const writes = [];
   let time = 0;
@@ -14,6 +15,7 @@ function harness() {
     showModal() { this.open = true; },
   };
   const document = {
+    documentElement: { dataset: { singleKeys } },
     readyState: 'complete',
     querySelectorAll: () => [],
     querySelector(selector) {
@@ -26,6 +28,9 @@ function harness() {
     },
   };
   const window = {
+    addEventListener(type, listener, capture) {
+      windowListeners.push({ type, listener, capture });
+    },
     navigator: { clipboard: { async writeText(value) { writes.push(value); } } },
     setTimeout(fn, delay) {
       const id = Symbol();
@@ -37,7 +42,7 @@ function harness() {
   new Function('window', 'document', src)(window, document);
 
   return {
-    sheet, writes, window,
+    sheet, writes, window, windowListeners,
     advance(ms) {
       time += ms;
       for (const [id, { fn, due }] of timers) {
@@ -46,14 +51,26 @@ function harness() {
         fn();
       }
     },
-    emit(type, attrs) {
+    async emit(type, attrs) {
       const event = {
         preventDefault() { this.defaultPrevented = true; },
         stopPropagation() { this.stopped = true; },
+        stopImmediatePropagation() { this.stoppedImmediately = true; },
         ...attrs,
       };
-      const handlers = [...(listeners.get(type) ?? [])].sort((a, b) => Number(!!b.capture) - Number(!!a.capture));
-      return Promise.all(handlers.map(({ listener }) => listener(event))).then(() => event);
+      const windowHandlers = windowListeners.filter(handler => handler.type === type);
+      const documentHandlers = [...(listeners.get(type) ?? [])]
+        .sort((a, b) => Number(!!b.capture) - Number(!!a.capture));
+      const handlers = [
+        ...windowHandlers.filter(handler => handler.capture),
+        ...documentHandlers,
+        ...windowHandlers.filter(handler => !handler.capture),
+      ];
+      for (const { listener } of handlers) {
+        if (event.stoppedImmediately) break;
+        await listener(event);
+      }
+      return event;
     },
   };
 }
@@ -130,4 +147,45 @@ test('question mark is left alone in an input, textarea or editable element', as
     assert.equal(event.defaultPrevented, undefined, tag);
     assert.equal(event.stopped, undefined, tag);
   }
+});
+
+test('single-key guard blocks printable shortcuts in the capture phase when switched off', async () => {
+  const h = harness('off');
+  let coreCalls = 0;
+  h.window.addEventListener('keydown', () => { coreCalls++; });
+  const target = { closest: () => null };
+
+  for (const attrs of [{ key: 'b' }, { key: '/' }, { key: '?', shiftKey: true }]) {
+    const event = await h.emit('keydown', { target, ...attrs });
+    assert.equal(event.stoppedImmediately, true, attrs.key);
+  }
+  assert.equal(h.sheet.open, false);
+  assert.equal(coreCalls, 0);
+  assert.ok(h.windowListeners.some(handler => handler.type === 'keydown' && handler.capture === true));
+
+  const allowed = [
+    ...['Escape', 'Tab', 'ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].map(key => ({ key })),
+    { key: 'k', ctrlKey: true },
+    { key: 'k', metaKey: true },
+    { key: 'k', altKey: true },
+    { key: 'K', shiftKey: true },
+    { key: 'b', isComposing: true },
+    { key: 'b', target: { closest: selector => selector.includes('input') } },
+    { key: 'b', target: { isContentEditable: true } },
+  ];
+  for (const attrs of allowed) {
+    const event = await h.emit('keydown', { target, ...attrs });
+    assert.equal(event.stoppedImmediately, undefined, attrs.key);
+  }
+  assert.equal(coreCalls, allowed.length);
+});
+
+test('single-key guard lets shortcuts through when switched on', async () => {
+  const h = harness('on');
+  const target = { closest: () => null };
+  for (const key of ['b', '/', '?', 'Escape']) {
+    const event = await h.emit('keydown', { key, target });
+    assert.equal(event.stoppedImmediately, undefined, key);
+  }
+  assert.equal(h.sheet.open, true);
 });

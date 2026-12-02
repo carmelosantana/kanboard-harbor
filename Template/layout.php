@@ -30,6 +30,8 @@ $harborAttributes = " class=\"$harborClasses\" style=\"$harborStyle\"";
 if (ThemeResolver::isCompact($this->model->userMetadataModel, $harborUserId)) {
     $harborAttributes .= ' data-density="compact"';
 }
+$harborSingleKeys = ThemeResolver::singleKeysOn($this->model->userMetadataModel, $harborUserId) ? 'on' : 'off';
+$harborAttributes .= ' data-single-keys="' . $harborSingleKeys . '"';
 $harborHtml = preg_replace_callback('/<html(?=[\s>])/i', static fn () => '<html' . $harborAttributes, $harborHtml, 1);
 
 $harborStylesheet = $harborPresets->resolve($harborPreset)['stylesheet'];

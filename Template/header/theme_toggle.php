@@ -9,6 +9,8 @@ if (($harborUserId = $this->user->getId()) > 0): ?>
     $themeLabels = ['light' => t('Light'), 'dark' => t('Dark'), 'auto' => t('Auto')];
     $density = ThemeResolver::isCompact($this->model->userMetadataModel, $harborUserId) ? 'compact' : 'comfortable';
     $densityLabels = ['comfortable' => t('Comfortable'), 'compact' => t('Compact')];
+    $singleKeys = ThemeResolver::singleKeysOn($this->model->userMetadataModel, $harborUserId) ? 'on' : 'off';
+    $singleKeyLabels = ['on' => t('On'), 'off' => t('Off')];
     ?>
     <details class="harbor-theme-toggle">
         <summary title="<?= $this->text->e($themeLabels[$theme] ?? t('Theme')) ?>">
@@ -31,6 +33,16 @@ if (($harborUserId = $this->user->getId()) > 0): ?>
                     <button type="submit"
                             formaction="<?= $this->url->href('DensityController', 'set', ['plugin' => 'Harbor', 'mode' => $mode]) ?>"
                             aria-pressed="<?= $density === $mode ? 'true' : 'false' ?>">
+                        <?= $label ?>
+                    </button>
+                <?php endforeach ?>
+            </div>
+            <div role="group" aria-label="<?= t('Keyboard') ?>">
+                <span><?= t('Single-key shortcuts') ?></span>
+                <?php foreach ($singleKeyLabels as $mode => $label): ?>
+                    <button type="submit"
+                            formaction="<?= $this->url->href('KeysController', 'set', ['plugin' => 'Harbor', 'mode' => $mode]) ?>"
+                            aria-pressed="<?= $singleKeys === $mode ? 'true' : 'false' ?>">
                         <?= $label ?>
                     </button>
                 <?php endforeach ?>
