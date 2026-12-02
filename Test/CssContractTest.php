@@ -177,6 +177,29 @@ class CssContractTest extends Base
         $this->assertMatchesRegularExpression('/(?:^|;)\s*--color-primary:\s*var\(--foreground[,)]/', $block[1]);
     }
 
+    public function testDockPillRules(): void
+    {
+        $css = preg_replace('~/\*.*?\*/~s', '', $this->css('kit-float.css'));
+        preg_match_all('/([^{}]+)\{([^{}]*)\}/', $css, $rules, PREG_SET_ORDER);
+        $declarations = [];
+        foreach ($rules as [, $selectors, $block]) {
+            foreach (explode(',', $selectors) as $selector) {
+                $selector = trim($selector);
+                $declarations[$selector] = ($declarations[$selector] ?? '') . $block;
+            }
+        }
+
+        $pill = $declarations['[data-slot="dock"]'] ?? '';
+        $this->assertMatchesRegularExpression('/(?:^|;)\s*position:\s*fixed\s*;/', $pill);
+        $this->assertMatchesRegularExpression('/(?:^|;)\s*bottom:\s*[^;]+;/', $pill);
+        foreach (['[data-slot="stage"]', 'dialog[open]', '#modal-overlay'] as $blocker) {
+            $selector = ':root:has(' . $blocker . ') [data-slot="dock"]';
+            $this->assertMatchesRegularExpression('/(?:^|;)\s*display:\s*none\s*;/', $declarations[$selector] ?? '', $selector);
+        }
+        $this->assertMatchesRegularExpression('/bottom:\s*[^;]*var\(--dock-offset,\s*[^)]+\)/', $declarations['[data-slot="toaster"]'] ?? '');
+        $this->assertDoesNotMatchRegularExpression('/\bvar\(\s*--[\w-]+\s*\)/', $css);
+    }
+
     public function testPluginRegistersTheTokenStylesheetBeforeTheKit(): void
     {
         (new Plugin($this->container))->initialize();

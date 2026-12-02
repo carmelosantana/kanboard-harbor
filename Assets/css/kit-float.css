@@ -148,6 +148,91 @@ body:has([data-popup-preset="dialog"][data-ending-style]):not(:has([data-popup-p
   justify-content: flex-end;
 }
 
+[data-slot="dock"] {
+  position: fixed;
+  z-index: 10;
+  bottom: var(--space-4, 1rem);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-1, .25rem);
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  padding: var(--space-1, .25rem);
+  border: 1px solid var(--border, #ddd);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card, #fff) 88%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-sm, 0 1px 3px #0003);
+}
+
+[data-slot="dock"]:hover {
+  box-shadow: var(--shadow-lg, 0 8px 24px #0005);
+}
+
+[data-slot="dock"] > :is([data-dock-action], [data-dock-collapse]) {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-height, 2.25rem);
+  height: var(--control-height, 2.25rem);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--foreground, #333);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+[data-slot="dock"] > :is([data-dock-action], [data-dock-collapse]):is(:hover, :focus-visible) {
+  background: var(--secondary, #eee);
+}
+
+[data-slot="dock"] > :focus-visible {
+  outline: 2px solid var(--ring, #9b704e);
+  outline-offset: 2px;
+}
+
+[data-slot="dock"] > :is([data-dock-action], [data-dock-collapse]):is(:hover, :focus-visible)::after {
+  content: attr(aria-label);
+  position: absolute;
+  bottom: calc(100% + var(--space-2, .5rem));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: var(--space-1, .25rem) var(--space-2, .5rem);
+  border-radius: var(--radius-sm, .25rem);
+  background: var(--popover, #fff);
+  color: var(--popover-foreground, #333);
+  font-size: .75rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+[data-slot="dock"][data-collapsed] [data-dock-action],
+:root:has([data-slot="stage"]) [data-slot="dock"],
+:root:has(dialog[open]) [data-slot="dock"],
+:root:has(#modal-overlay) [data-slot="dock"] {
+  display: none;
+}
+
+[data-slot="dock"][data-collapsed] [data-dock-collapse] .fa {
+  transform: rotate(180deg);
+}
+
+[data-slot="toaster"] {
+  bottom: calc(var(--space-4, 1rem) + var(--dock-offset, 0px));
+}
+
+@media print {
+  [data-slot="dock"] {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-slot="stage"] [data-float-controls] {
     transition: none;
