@@ -13,6 +13,8 @@ use Throwable;
  */
 class ActionRegistry extends Base
 {
+    public const RESERVED_KEYS = ['/', '?', 'b', 'n', 'f', 'r', 'v'];
+
     private const HOOK = 'kit:actions';
 
     private const CONDITION = '/\A([a-zA-Z_][a-zA-Z0-9_]*)\s*(==|!=)\s*([a-zA-Z0-9_.-]+)\z/';
@@ -47,6 +49,16 @@ class ActionRegistry extends Base
             $descriptor['route'] = $this->fillRoute($descriptor['route'], $entity);
             $actions[] = $descriptor;
         }
+
+        return $actions;
+    }
+
+    public function forDock(array $user): array
+    {
+        $actions = $this->forSlot('dock', [], $user);
+        usort($actions, static fn (array $a, array $b): int =>
+            ($a['order'] <=> $b['order']) ?: strcasecmp($a['label'], $b['label'])
+        );
 
         return $actions;
     }
@@ -123,6 +135,7 @@ class ActionRegistry extends Base
         }
 
         $descriptors = [];
+        $dockKeys = [];
         foreach ($this->hook->getListeners(self::HOOK) as $listenerIndex => $listener) {
             try {
                 $entries = is_callable($listener) ? $listener() : null;
@@ -144,12 +157,46 @@ class ActionRegistry extends Base
                     $this->logRejection($listenerIndex, $entryIndex);
                     continue;
                 }
+                if ($entry['slot'] === 'dock') {
+                    $problem = $this->dockProblem($entry);
+                    if ($problem !== null) {
+                        $this->logRejection($listenerIndex, $entryIndex, ['reason' => $problem]);
+                        continue;
+                    }
+                    $entry += ['order' => 100, 'phone' => true];
+                    $key = $entry['key'];
+                    if ($key !== null) {
+                        if (preg_match('/\A[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]\z/u', $key) !== 1
+                            || in_array($key, self::RESERVED_KEYS, true) || isset($dockKeys[$key])) {
+                            $entry['key'] = null;
+                            $this->logger->warning('Harbor dropped dock key for ' . $entry['id'] . '.');
+                        } else {
+                            $dockKeys[$key] = true;
+                        }
+                    }
+                }
                 $entry['conditions'] = $conditions;
                 $descriptors[$entry['id']] = $entry;
             }
         }
 
         return $this->descriptors = $descriptors;
+    }
+
+    private function dockProblem(array $entry): ?string
+    {
+        return match (true) {
+            !is_string($entry['icon'] ?? null) || trim($entry['icon']) === '' => 'Dock actions require an icon.',
+            $entry['when'] !== '' => 'Dock actions cannot have a when condition.',
+            $entry['risk'] === 'consequential' => 'Dock actions cannot be consequential.',
+            $entry['stepUp'] => 'Dock actions cannot require step-up authentication.',
+            array_key_exists('order', $entry) && !is_int($entry['order']) => 'Dock order must be an integer.',
+            array_key_exists('phone', $entry) && !is_bool($entry['phone']) => 'Dock phone must be a boolean.',
+            array_key_exists('panel', $entry) && !is_array($entry['panel'])
+                && (!is_string($entry['panel']) || preg_match('~^/(?!/)~', $entry['panel']) !== 1)
+                => 'Dock panel must be a route array or an origin-relative path.',
+            default => null,
+        };
     }
 
     private function isDescriptor(mixed $entry): bool
@@ -169,11 +216,11 @@ class ActionRegistry extends Base
             && is_callable($entry['can'] ?? null);
     }
 
-    private function logRejection(int $listener, int|string $entry): void
+    private function logRejection(int $listener, int|string $entry, array $context = []): void
     {
         $this->logger->warning('Harbor dropped an invalid or duplicate kit:actions descriptor.', [
             'listener' => $listener,
             'entry' => $entry,
-        ]);
+        ] + $context);
     }
 }

@@ -243,6 +243,108 @@ class ActionRegistryTest extends Base
         }
     }
 
+    public function testDockRejectsInvalidDescriptors(): void
+    {
+        $this->container['hook']->on('kit:actions', fn () => [
+            array_diff_key($this->dockDescriptor(['id' => 'dock.no-icon']), ['icon' => true]),
+            $this->dockDescriptor(['id' => 'dock.when', 'when' => 'status == todo']),
+            $this->dockDescriptor(['id' => 'dock.risk', 'risk' => 'consequential']),
+            $this->dockDescriptor(['id' => 'dock.step-up', 'stepUp' => true]),
+            $this->dockDescriptor(['id' => 'dock.phone', 'phone' => 'yes']),
+            $this->dockDescriptor(['id' => 'dock.order', 'order' => '1']),
+            $this->dockDescriptor(['id' => 'dock.relative', 'panel' => '//evil.test/x']),
+            $this->dockDescriptor(['id' => 'dock.absolute', 'panel' => 'https://evil.test/x']),
+        ]);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->exactly(8))->method('warning')->with($this->stringContains('kit:actions'));
+        unset($this->container['logger']);
+        $this->container['logger'] = $logger;
+
+        $this->assertSame([], (new ActionRegistry($this->container))->forDock([]));
+    }
+
+    public function testDockKeysDropReservedModifierAndDuplicateKeysButKeepTheAction(): void
+    {
+        $this->container['hook']->on('kit:actions', fn () => [
+            $this->dockDescriptor(['id' => 'dock.a', 'key' => '=']),
+            $this->dockDescriptor(['id' => 'dock.b', 'key' => '/']),
+            $this->dockDescriptor(['id' => 'dock.c', 'key' => 'ctrl+k']),
+        ]);
+        $this->container['hook']->on('kit:actions', fn () => [
+            $this->dockDescriptor(['id' => 'dock.d', 'key' => '=']),
+            $this->dockDescriptor(['id' => 'dock.e', 'key' => 'ab']),
+        ]);
+        $warnings = [];
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->exactly(4))->method('warning')->willReturnCallback(
+            static function (string $message) use (&$warnings): void {
+                $warnings[] = $message;
+            }
+        );
+        unset($this->container['logger']);
+        $this->container['logger'] = $logger;
+        $registry = new ActionRegistry($this->container);
+
+        $this->assertSame([
+            'dock.a' => '=',
+            'dock.b' => null,
+            'dock.c' => null,
+            'dock.d' => null,
+            'dock.e' => null,
+        ], array_column($registry->forDock([]), 'key', 'id'));
+        $this->assertSame(['dock.a'], array_column($registry->withKeys(), 'id'));
+        $this->assertSame([
+            'Harbor dropped dock key for dock.b.',
+            'Harbor dropped dock key for dock.c.',
+            'Harbor dropped dock key for dock.d.',
+            'Harbor dropped dock key for dock.e.',
+        ], $warnings);
+    }
+
+    public function testForDockSortsByOrderThenLabelAndFiltersCan(): void
+    {
+        $this->container['hook']->on('kit:actions', fn () => [
+            $this->dockDescriptor([
+                'id' => 'dock.z', 'order' => 5, 'label' => 'Zed', 'phone' => false, 'panel' => '/dock/zed',
+            ]),
+            $this->dockDescriptor(['id' => 'dock.y', 'label' => 'Beta', 'panel' => ['Tools', 'beta']]),
+            $this->dockDescriptor([
+                'id' => 'dock.x', 'label' => 'alpha',
+                'can' => static fn (array $entity, array $user): bool => $entity === [] && $user['id'] === 7,
+            ]),
+            $this->dockDescriptor(['id' => 'dock.w', 'order' => 5, 'can' => static fn () => false]),
+        ]);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->never())->method('warning');
+        unset($this->container['logger']);
+        $this->container['logger'] = $logger;
+
+        $actions = (new ActionRegistry($this->container))->forDock(['id' => 7]);
+
+        $this->assertSame(['dock.z', 'dock.x', 'dock.y'], array_column($actions, 'id'));
+        $this->assertSame([5, 100, 100], array_column($actions, 'order'));
+        $this->assertSame([false, true, true], array_column($actions, 'phone'));
+        $this->assertSame('/dock/zed', $actions[0]['panel']);
+        $this->assertSame(['Tools', 'beta'], $actions[2]['panel']);
+    }
+
+    public function testNonDockSlotsUnchanged(): void
+    {
+        $this->container['hook']->on('kit:actions', fn () => [$this->descriptor()]);
+        $registry = new ActionRegistry($this->container);
+
+        $actions = $registry->forSlot('subtask-row', ['status' => 'todo'], []);
+
+        $this->assertSame(['subtask.done'], array_column($actions, 'id'));
+        $this->assertFalse($actions[0]['disabled']);
+        $this->assertArrayNotHasKey('icon', $actions[0]);
+    }
+
+    private function dockDescriptor(array $overrides): array
+    {
+        return $this->descriptor($overrides + ['slot' => 'dock', 'icon' => 'calculator', 'when' => '', 'key' => null]);
+    }
+
     private function descriptor(array $overrides = []): array
     {
         return array_replace([
