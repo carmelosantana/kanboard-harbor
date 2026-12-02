@@ -5,6 +5,15 @@ All notable changes to Harbor (formerly ShadcnTheme) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.7.0 — 2026-12-02
+
+### Added
+
+- Added a collapsible **Quick actions** dock on desktop. Plugins can register actions through the `dock` slot on the `kit:actions` hook.
+- Dock actions can open floating panels on desktop and full-screen panels on phones.
+- Added a **Quick** tab to the phone tab bar for eligible dock actions.
+- Added a per-user switch under **Theme → Keyboard → Single-key shortcuts** for global single-key shortcuts, including dock shortcuts.
+
 ## 2.6.0 — 2026-12-01
 
 ### Added
