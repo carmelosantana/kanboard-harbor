@@ -288,6 +288,7 @@ class ActionRegistryTest extends Base
             'vbscript scheme' => ['vbscript:x', false],
             'protocol relative' => ['//evil.test/x', false],
             'backslash relative' => ['/\evil.test', false],
+            'tab in origin-relative route' => ["/\t/evil.test", false],
             'embedded tab' => ["java\tscript:x", false],
             'space in path' => ['/board/my project', false],
             'backslash in path' => ['/board\1', false],
@@ -296,6 +297,27 @@ class ActionRegistryTest extends Base
             'https URL' => ['https://example.test/x', true],
             'mixed-case http scheme' => ['HtTp://example.test/x', true],
             'route array' => [['BoardView', 'show', 'project_id' => 1], true],
+        ];
+    }
+
+    /** @dataProvider invalidDockPanels */
+    public function testDockRejectsInvalidStringPanels(string $panel): void
+    {
+        $this->container['hook']->on('kit:actions', fn () => [$this->dockDescriptor(['panel' => $panel])]);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('warning')->with($this->stringContains('kit:actions'));
+        unset($this->container['logger']);
+        $this->container['logger'] = $logger;
+
+        $this->assertSame([], (new ActionRegistry($this->container))->forDock([]));
+    }
+
+    public static function invalidDockPanels(): array
+    {
+        return [
+            'backslash relative' => ['/\evil.test'],
+            'tab in origin-relative panel' => ["/\t/evil.test"],
+            'space in path' => ['/board/my project'],
         ];
     }
 
@@ -329,6 +351,7 @@ class ActionRegistryTest extends Base
             'dock.e' => null,
         ], array_column($registry->forDock([]), 'key', 'id'));
         $this->assertSame(['dock.a'], array_column($registry->withKeys(), 'id'));
+        $registry->forDock([]);
         $this->assertEqualsCanonicalizing([
             'Harbor dropped dock key for dock.b.',
             'Harbor dropped dock key for dock.c.',
@@ -337,7 +360,7 @@ class ActionRegistryTest extends Base
         ], $warnings);
     }
 
-    public function testForDockAssignsDuplicateKeysAmongPermittedActionsInDockOrder(): void
+    public function testForDockAssignsDuplicateKeysAmongPermittedActionsInRegistrationOrder(): void
     {
         $this->container['hook']->on('kit:actions', fn () => [
             $this->dockDescriptor([
@@ -347,13 +370,18 @@ class ActionRegistryTest extends Base
             $this->dockDescriptor(['id' => 'dock.v', 'key' => '=', 'order' => 5]),
         ]);
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects($this->once())->method('warning')->with('Harbor dropped dock key for dock.h.');
+        $logger->expects($this->once())->method('warning')->with('Harbor dropped dock key for dock.v.');
         unset($this->container['logger']);
         $this->container['logger'] = $logger;
         $registry = new ActionRegistry($this->container);
 
         $this->assertSame(['dock.v' => '='], array_column($registry->forDock(['id' => 1]), 'key', 'id'));
-        $this->assertSame(['dock.v' => '=', 'dock.h' => null], array_column($registry->forDock(['id' => 2]), 'key', 'id'));
+        $dockKeys = array_column($registry->forDock(['id' => 2]), 'key', 'id');
+        $this->assertSame(['dock.v' => null, 'dock.h' => '='], $dockKeys);
+        $this->assertSame(array_column($registry->withKeys(), 'key', 'id'), array_filter(
+            $dockKeys,
+            static fn (?string $key): bool => $key !== null
+        ));
     }
 
     public function testForDockSortsByOrderThenLabelAndFiltersCan(): void

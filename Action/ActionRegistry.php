@@ -21,6 +21,7 @@ class ActionRegistry extends Base
     private const CONTEXT_PARAMS = ['subtask_id' => true, 'task_id' => true, 'project_id' => true];
 
     private ?array $descriptors = null;
+    private array $warnedDockKeyIds = [];
 
     public function forSlot(string $slot, array $entity, array $user): array
     {
@@ -55,12 +56,12 @@ class ActionRegistry extends Base
 
     public function forDock(array $user): array
     {
-        $actions = $this->forSlot('dock', [], $user);
+        $actions = $this->withoutDuplicateDockKeys($this->forSlot('dock', [], $user), warn: true);
         usort($actions, static fn (array $a, array $b): int =>
             ($a['order'] <=> $b['order']) ?: strcasecmp($a['label'], $b['label'])
         );
 
-        return $this->withoutDuplicateDockKeys($actions, warn: true);
+        return $actions;
     }
 
     private function withoutDuplicateDockKeys(array $actions, bool $warn): array
@@ -75,13 +76,21 @@ class ActionRegistry extends Base
             if (isset($used[$key])) {
                 $actions[$index]['key'] = null;
                 if ($warn) {
-                    $this->logger->warning('Harbor dropped dock key for ' . $action['id'] . '.');
+                    $this->warnDroppedDockKey($action['id']);
                 }
             }
             $used[$key] = true;
         }
 
         return $actions;
+    }
+
+    private function warnDroppedDockKey(string $id): void
+    {
+        if (!isset($this->warnedDockKeyIds[$id])) {
+            $this->warnedDockKeyIds[$id] = true;
+            $this->logger->warning('Harbor dropped dock key for ' . $id . '.');
+        }
     }
 
     /** @return list<array> Valid descriptors with registered shortcut keys. */
@@ -192,7 +201,7 @@ class ActionRegistry extends Base
                     if ($key !== null && (preg_match('/\A[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]\z/u', $key) !== 1
                         || in_array($key, self::RESERVED_KEYS, true))) {
                         $entry['key'] = null;
-                        $this->logger->warning('Harbor dropped dock key for ' . $entry['id'] . '.');
+                        $this->warnDroppedDockKey($entry['id']);
                     }
                 }
                 $entry['conditions'] = $conditions;
@@ -212,23 +221,23 @@ class ActionRegistry extends Base
             $entry['stepUp'] => 'Dock actions cannot require step-up authentication.',
             array_key_exists('order', $entry) && !is_int($entry['order']) => 'Dock order must be an integer.',
             array_key_exists('phone', $entry) && !is_bool($entry['phone']) => 'Dock phone must be a boolean.',
-            is_string($entry['route']) && !$this->isDockRoute($entry['route'])
+            is_string($entry['route']) && !$this->isDockUrl($entry['route'], allowAbsolute: true)
                 => 'Dock route must be a route array, an origin-relative path, or an absolute HTTP(S) URL.',
             array_key_exists('panel', $entry) && !is_array($entry['panel'])
-                && (!is_string($entry['panel']) || preg_match('~^/(?!/)~', $entry['panel']) !== 1)
+                && (!is_string($entry['panel']) || !$this->isDockUrl($entry['panel'], allowAbsolute: false))
                 => 'Dock panel must be a route array or an origin-relative path.',
             default => null,
         };
     }
 
-    private function isDockRoute(string $route): bool
+    private function isDockUrl(string $url, bool $allowAbsolute): bool
     {
-        if (preg_match('~[\x00-\x20\\\\]~', $route) !== 0) {
+        if (preg_match('~[\x00-\x20\\\\]~', $url) !== 0) {
             return false;
         }
 
-        return preg_match('~\A/(?!/)~', $route) === 1
-            || (preg_match('~\Ahttps?://~i', $route) === 1 && is_string(parse_url($route, PHP_URL_HOST)));
+        return preg_match('~\A/(?!/)~', $url) === 1
+            || ($allowAbsolute && preg_match('~\Ahttps?://~i', $url) === 1 && is_string(parse_url($url, PHP_URL_HOST)));
     }
 
     private function isDescriptor(mixed $entry): bool
