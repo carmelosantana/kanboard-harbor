@@ -5,7 +5,9 @@
   const collapseSelector = '[data-dock-collapse]';
   const storageKey = 'harbor.dock.collapsed';
   const panelKey = 'harbor.dock.panel';
-  const urlAttribute = /^(href|src|action|formaction|xlink:href)$/i;
+  const urlAttribute = /^(href|src|action|formaction|xlink:href)$/;
+  const blockedAttribute = /^(style|autofocus|form|ping|srcset|imagesizes|background|poster|formtarget|target)$/;
+  const namedControl = /^(input|select|textarea|button|output|fieldset)$/;
 
   function modified(event) {
     return event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
@@ -22,6 +24,15 @@
     }
   }
 
+  function isLocalFragmentUrl(value) {
+    try {
+      const url = new URL(value.replace(/[\u0000- ]/g, ''), window.location.href);
+      return /^https?:$/.test(url.protocol) && url.origin === window.location.origin;
+    } catch {
+      return false;
+    }
+  }
+
   function stripActiveContent(fragment) {
     for (const node of fragment.querySelectorAll('*')) {
       if (node.matches('script, iframe, frame, object, embed, base, meta, link, style, animate, set, animateMotion, animateTransform')) {
@@ -29,8 +40,12 @@
         continue;
       }
       for (const { name, value } of Array.from(node.attributes)) {
-        if (/^on/i.test(name)
-            || (urlAttribute.test(name) && /^javascript:/i.test(value.replace(/[\u0000- ]/g, '')))) {
+        const attribute = name.toLowerCase();
+        if (attribute.startsWith('on') || blockedAttribute.test(attribute)
+            || (urlAttribute.test(attribute) && !isLocalFragmentUrl(value))
+            || (attribute === 'id' && document.getElementById(value))
+            || (attribute === 'name' && (!namedControl.test(node.localName)
+                || value === 'Kit' || value === 'kit' || Object.hasOwn(window, value)))) {
           node.removeAttribute(name);
         }
       }
