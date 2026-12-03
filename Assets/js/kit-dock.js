@@ -30,7 +30,7 @@
       }
       for (const { name, value } of Array.from(node.attributes)) {
         if (/^on/i.test(name)
-            || (urlAttribute.test(name) && /^javascript:/i.test(value.replace(/[\t\r\n]/g, '').trimStart()))) {
+            || (urlAttribute.test(name) && /^javascript:/i.test(value.replace(/[\u0000- ]/g, '')))) {
           node.removeAttribute(name);
         }
       }
@@ -214,6 +214,7 @@
         return;
       }
       if (root.dataset.singleKeys === 'off' || !nav.offsetHeight
+          || active?.panel?.contains(event.target)
           || event.target.isContentEditable || event.target.closest?.('input, textarea, select, [contenteditable]')) return;
       const action = actions.find(item => item.dataset.key === event.key);
       if (!action) return;

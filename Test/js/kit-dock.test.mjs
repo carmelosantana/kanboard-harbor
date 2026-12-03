@@ -312,7 +312,11 @@ test('removes scripts and executable attributes from the fragment', async () => 
   const h = harness({ respond: () => ({
     status: 200,
     text: async () => '<script>window.pwned = 1</script><p onclick="window.pwned = 1">Safe text</p>'
-      + '<a href="javascript:window.pwned = 1">Link</a><iframe srcdoc="active content"></iframe>',
+      + '<a href="javascript:window.pwned = 1">Link</a><iframe srcdoc="active content"></iframe>'
+      + '<a id="control-link" href="\x01javascript:void(0)">Link</a>'
+      + '<audio src=" \x00JaVaScRiPt:void(0)"></audio>'
+      + '<button id="submit" formaction="java\tscript:void(0)">Submit</button>'
+      + '<a id="relative-link" href="/relative">Relative link</a>',
   }) });
   h.window.Kit.dock.open('fixture.panel');
   await tick();
@@ -322,6 +326,12 @@ test('removes scripts and executable attributes from the fragment', async () => 
   assert.equal(panel.querySelector('p').textContent, 'Safe text');
   assert.equal(panel.querySelector('p').hasAttribute('onclick'), false);
   assert.equal(panel.querySelector('a').hasAttribute('href'), false);
+  assert.deepEqual([
+    panel.querySelector('[id="control-link"]').getAttribute('href'),
+    panel.querySelector('audio').getAttribute('src'),
+    panel.querySelector('[id="submit"]').getAttribute('formaction'),
+    panel.querySelector('[id="relative-link"]').getAttribute('href'),
+  ], [null, null, null, '/relative']);
 });
 
 test('preserves non-URL attributes with a javascript: prefix', async () => {
@@ -380,6 +390,22 @@ test('one panel, replace, toggle, escape, focus', async () => {
     ['close', 'fixture.other'], ['open', 'fixture.panel'], ['close', 'fixture.panel'],
     ['open', 'fixture.panel'], ['close', 'fixture.panel'],
   ]);
+});
+
+test('ignores dock shortcuts when focus is inside the open panel', async () => {
+  const h = harness({ respond: () => ({
+    status: 200,
+    text: async () => '<button id="fragment-button">Panel action</button>',
+  }) });
+  h.window.Kit.dock.open('fixture.panel');
+  await tick();
+
+  const [panel] = h.document.querySelectorAll(panelSlot);
+  const button = panel.querySelector('[id="fragment-button"]');
+  const keypress = h.keydown(button);
+  assert.deepEqual(h.document.querySelectorAll(panelSlot), [panel]);
+  assert.equal(keypress.defaultPrevented, false);
+  assert.equal(h.document.activeElement, button);
 });
 
 test('Escape leaves a panel open when focus is outside and closes it from the dock', async () => {
