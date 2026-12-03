@@ -199,15 +199,16 @@ test('single-key guard blocks printable shortcuts in the capture phase when swit
   assert.equal(coreCalls, allowed.length);
 });
 
-test('single-key guard preserves focus-scoped widget shortcuts when switched off', async () => {
+test('single-key guard preserves shortcuts scoped to a focused widget or dock panel when switched off', async () => {
   const cases = [
     ...['menu', 'menubar', 'listbox', 'tree', 'grid', 'tablist', 'radiogroup', 'combobox']
-      .map(role => ({ role, key: 'b' })),
-    { role: 'menu', key: '?' },
-    { role: 'button', key: ' ' },
-    { role: 'switch', key: ' ' },
+      .map(role => ({ scope: `[role="${role}"]`, key: 'b' })),
+    { scope: '[role="menu"]', key: '?' },
+    { scope: '[role="button"]', key: ' ' },
+    { scope: '[role="switch"]', key: ' ' },
+    { scope: '[data-slot="dock-panel"]', key: 'b' },
   ];
-  for (const { role, key } of cases) {
+  for (const { scope, key } of cases) {
     const h = harness('off');
     let coreCalls = 0;
     h.window.addEventListener('keydown', () => { coreCalls++; });
@@ -215,20 +216,20 @@ test('single-key guard preserves focus-scoped widget shortcuts when switched off
     let targetCalls = 0;
     const widget = {
       ...eventTarget(),
-      closest: selector => selector.split(/,\s*/).includes(`[role="${role}"]`) ? widget : null,
+      closest: selector => selector.split(/,\s*/).includes(scope) ? widget : null,
     };
     const target = key === ' ' ? widget : { parent: widget, closest: widget.closest };
     widget.addEventListener('keydown', () => { targetCalls++; });
 
     const event = await h.emit('keydown', { key, target });
-    assert.equal(event.stoppedImmediately, undefined, role);
-    assert.equal(targetCalls, 1, role);
-    assert.equal(coreCalls, 0, role);
-    assert.equal(h.sheet.open, false, role);
+    assert.equal(targetCalls, 1, scope);
+    assert.equal(event.stoppedImmediately, undefined, scope);
+    assert.equal(coreCalls, 0, scope);
+    assert.equal(h.sheet.open, false, scope);
 
     const bodyEvent = await h.emit('keydown', { key, target: h.body });
-    assert.equal(bodyEvent.stoppedImmediately, true, role);
-    assert.equal(coreCalls, 0, role);
+    assert.equal(bodyEvent.stoppedImmediately, true, scope);
+    assert.equal(coreCalls, 0, scope);
   }
 });
 

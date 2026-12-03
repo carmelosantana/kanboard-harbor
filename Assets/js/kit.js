@@ -4,7 +4,7 @@
     var menuItem = '[role="menuitem"]';
     var focusable = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
     var keyboardWidget = '[role="menu"], [role="menubar"], [role="listbox"], [role="tree"], [role="grid"], '
-        + '[role="tablist"], [role="radiogroup"], [role="combobox"]';
+        + '[role="tablist"], [role="radiogroup"], [role="combobox"], [data-slot="dock-panel"]';
     var popupStack = [];
     var tooltipStack = [];
     var popupRoles = { menu: 'menu', popover: 'dialog', dialog: 'dialog', tooltip: 'tooltip' };
