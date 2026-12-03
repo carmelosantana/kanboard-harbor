@@ -20,7 +20,11 @@ function harness({ collapsed, singleKeys, storedPanel, panelUrl = '/fixture/pane
     createElement(tag) {
       if (tag !== 'template') return element(tag);
       return {
-        content: element('fragment'),
+        content: Object.assign(element('fragment'), {
+          getElementById(id) {
+            return this.querySelectorAll('[id]').find(node => node.getAttribute('id') === id) ?? null;
+          },
+        }),
         set innerHTML(html) {
           // Model the inert template parser for the fragment fixtures below.
           const stack = [this.content];
@@ -119,6 +123,8 @@ function harness({ collapsed, singleKeys, storedPanel, panelUrl = '/fixture/pane
     'data-dock-collapse': '', 'aria-expanded': 'true', 'aria-label': 'Collapse quick actions',
   }, {}, nav);
   const textarea = element('textarea', { id: 'host-editor' }, {}, body);
+  element('dialog', { id: 'host-dialog' }, {}, body);
+  element('datalist', { id: 'host-options' }, {}, body);
   if (autofocus) textarea.focus();
   const storage = new Map([['harbor.dock.collapsed', collapsed]]);
   const session = new Map(storedPanel === undefined ? [] : [[panelKey, storedPanel]]);
@@ -364,6 +370,25 @@ test('filters panel elements and attributes before insertion', async t => {
     ['inline style', '<p style="color:red"></p>', 'p', { style: null }],
     ['autofocus', '<input autofocus="">', 'input', { autofocus: null }],
     ['form association', '<input form="host-editor">', 'input', { form: null }],
+    ['host label target', '<label for="host-editor">Close</label>', 'label', { for: null }],
+    ['conflicting label target', '<label for="host-editor">Close</label><input id="host-editor">',
+      'label', { for: null }],
+    ['missing label target', '<label for="missing">Amount</label>', 'label', { for: null }],
+    ['panel label target', '<label for="amount-field">Amount</label><input id="amount-field">',
+      'label', { for: 'amount-field' }],
+    ['host popover controls', '<button class="fixture" popovertarget="host-editor" popovertargetaction="hide"></button>',
+      'button[class]', { popovertarget: null, popovertargetaction: null }],
+    ['host dialog controls', '<button class="fixture" commandfor="host-dialog" command="show-modal"></button>',
+      'button[class]', { commandfor: null, command: null }],
+    ['panel dialog controls', '<button class="fixture" commandfor="panel-dialog" command="show-modal"></button><dialog id="panel-dialog"></dialog>',
+      'button[class]', { commandfor: null, command: null }],
+    ['host datalist', '<input list="host-options">', 'input', { list: null }],
+    ['panel datalist', '<input list="panel-options"><datalist id="panel-options"></datalist>',
+      'input', { list: 'panel-options' }],
+    ['Harbor slot', '<div data-slot="stage"></div>', 'div', { 'data-slot': null }],
+    ['Harbor popup preset', '<div data-popup-preset="dialog" data-state="open"></div>',
+      'div', { 'data-popup-preset': null, 'data-state': 'open' }],
+    ['reserved modal overlay id', '<div id="modal-overlay"></div>', 'div', { id: null }],
     ['ping', '<a ping="/fixture"></a>', 'a', { ping: null }],
     ['srcset', '<img srcset="/fixture.png">', 'img', { srcset: null }],
     ['imagesizes', '<img imagesizes="100vw">', 'img', { imagesizes: null }],

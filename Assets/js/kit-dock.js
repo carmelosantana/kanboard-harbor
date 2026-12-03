@@ -6,7 +6,10 @@
   const storageKey = 'harbor.dock.collapsed';
   const panelKey = 'harbor.dock.panel';
   const urlAttribute = /^(href|src|action|formaction|xlink:href)$/;
-  const blockedAttribute = /^(style|autofocus|form|ping|srcset|imagesizes|background|poster|formtarget|target)$/;
+  const blockedAttributes = new Set([
+    'style', 'autofocus', 'form', 'ping', 'srcset', 'imagesizes', 'background', 'poster', 'formtarget', 'target',
+    'popovertarget', 'popovertargetaction', 'commandfor', 'command', 'data-slot', 'data-popup-preset',
+  ]);
   const namedControl = /^(input|select|textarea|button|output|fieldset)$/;
 
   function modified(event) {
@@ -41,15 +44,23 @@
       }
       for (const { name, value } of Array.from(node.attributes)) {
         const attribute = name.toLowerCase();
-        if (attribute.startsWith('on') || blockedAttribute.test(attribute)
+        if (attribute.startsWith('on') || blockedAttributes.has(attribute)
             || (urlAttribute.test(attribute) && !isLocalFragmentUrl(value))
-            || (attribute === 'id' && document.getElementById(value))
+            || (attribute === 'id' && (value === 'modal-overlay' || document.getElementById(value)))
             || (attribute === 'name' && (!namedControl.test(node.localName)
                 || value === 'Kit' || value === 'kit' || Object.hasOwn(window, value)))) {
           node.removeAttribute(name);
         }
       }
       if (node.localName === 'template' && node.content) stripActiveContent(node.content);
+    }
+
+    // Resolve references after filtering IDs so removed targets cannot bind to the host.
+    for (const node of fragment.querySelectorAll('[for], [list]')) {
+      for (const attribute of ['for', 'list']) {
+        const id = node.getAttribute(attribute);
+        if (id !== null && !fragment.getElementById(id)) node.removeAttribute(attribute);
+      }
     }
   }
 
