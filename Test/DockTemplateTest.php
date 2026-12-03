@@ -3,6 +3,7 @@
 require_once 'tests/units/Base.php';
 
 use Kanboard\Core\Http\Router;
+use Kanboard\Core\Translator;
 use Kanboard\Plugin\Harbor\Plugin;
 use KanboardTests\units\Base;
 
@@ -45,6 +46,42 @@ class DockTemplateTest extends Base
         $this->assertSame(1, $xpath->query(self::DOCK . '//button[@data-dock-collapse]'
             . '[@aria-expanded="true"][@aria-label="Collapse quick actions"]')->length);
         $this->assertContains('dock', $this->requestedModules());
+    }
+
+    public function testEscapesTranslatedLabelsOnce(): void
+    {
+        $this->initializeDock();
+        $locales = Translator::$locales;
+        try {
+            Translator::$locales['Quick actions'] = "User's quick actions";
+            Translator::$locales['Collapse quick actions'] = 'Collapse user&#039;s quick actions';
+            $html = $this->renderDock();
+        } finally {
+            Translator::$locales = $locales;
+        }
+
+        $this->assertStringContainsString('aria-label="User&#039;s quick actions"', $html);
+        $this->assertStringContainsString('aria-label="Collapse user&#039;s quick actions"', $html);
+    }
+
+    public function testRendersPositionalRouteAndArrayPanel(): void
+    {
+        $this->initializeDock(
+            panelRoute: ['FixtureController', 'page', 'plugin' => 'DockFixture'],
+            panel: ['FixtureController', 'panel', 'plugin' => 'DockFixture', 'project_id' => 42]
+        );
+
+        $document = new DOMDocument();
+        $document->loadHTML($this->renderDock(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new DOMXPath($document);
+        $link = $xpath->query(self::DOCK . '//a[@data-dock-action="fixture.panel"]')->item(0);
+        $url = $this->container['helper']->url;
+        $this->assertInstanceOf(DOMElement::class, $link);
+        $this->assertSame($url->to('FixtureController', 'page', ['plugin' => 'DockFixture']), $link->getAttribute('href'));
+        $this->assertSame(
+            $url->to('FixtureController', 'panel', ['plugin' => 'DockFixture', 'project_id' => 42]),
+            $link->getAttribute('data-panel')
+        );
     }
 
     /** @dataProvider unavailableStates */
@@ -91,7 +128,9 @@ class DockTemplateTest extends Base
         string $action = 'show',
         bool $signedIn = true,
         bool $registerActions = true,
-        bool $allowed = true
+        bool $allowed = true,
+        array $panelRoute = ['controller' => 'FixtureController', 'action' => 'show', 'plugin' => 'Fixture'],
+        array|string $panel = '/fixture/panel'
     ): void {
         $router = $this->createMock(Router::class);
         $router->method('getController')->willReturn($controller);
@@ -122,8 +161,8 @@ class DockTemplateTest extends Base
                 [
                     'id' => 'fixture.panel',
                     'label' => 'Fixture panel',
-                    'route' => ['controller' => 'FixtureController', 'action' => 'show', 'plugin' => 'Fixture'],
-                    'panel' => '/fixture/panel',
+                    'route' => $panelRoute,
+                    'panel' => $panel,
                     'icon' => 'calculator',
                     'key' => '=',
                     'order' => 10,
