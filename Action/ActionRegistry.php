@@ -60,13 +60,38 @@ class ActionRegistry extends Base
             ($a['order'] <=> $b['order']) ?: strcasecmp($a['label'], $b['label'])
         );
 
+        return $this->withoutDuplicateDockKeys($actions, warn: true);
+    }
+
+    private function withoutDuplicateDockKeys(array $actions, bool $warn): array
+    {
+        $used = [];
+        foreach ($actions as $index => $action) {
+            $key = $action['key'];
+            if ($action['slot'] !== 'dock' || $key === null) {
+                continue;
+            }
+
+            if (isset($used[$key])) {
+                $actions[$index]['key'] = null;
+                if ($warn) {
+                    $this->logger->warning('Harbor dropped dock key for ' . $action['id'] . '.');
+                }
+            }
+            $used[$key] = true;
+        }
+
         return $actions;
     }
 
     /** @return list<array> Valid descriptors with registered shortcut keys. */
     public function withKeys(): array
     {
-        return array_values(array_filter($this->descriptors(), static fn (array $entry): bool => $entry['key'] !== null));
+        // The shortcut reference shows registered keys in registration order.
+        return array_values(array_filter(
+            $this->withoutDuplicateDockKeys($this->descriptors(), warn: false),
+            static fn (array $entry): bool => $entry['key'] !== null
+        ));
     }
 
     public function execute(string $id, array $entity, array $user): array|string|null
@@ -135,7 +160,6 @@ class ActionRegistry extends Base
         }
 
         $descriptors = [];
-        $dockKeys = [];
         foreach ($this->hook->getListeners(self::HOOK) as $listenerIndex => $listener) {
             try {
                 $entries = is_callable($listener) ? $listener() : null;
@@ -165,14 +189,10 @@ class ActionRegistry extends Base
                     }
                     $entry += ['order' => 100, 'phone' => true];
                     $key = $entry['key'];
-                    if ($key !== null) {
-                        if (preg_match('/\A[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]\z/u', $key) !== 1
-                            || in_array($key, self::RESERVED_KEYS, true) || isset($dockKeys[$key])) {
-                            $entry['key'] = null;
-                            $this->logger->warning('Harbor dropped dock key for ' . $entry['id'] . '.');
-                        } else {
-                            $dockKeys[$key] = true;
-                        }
+                    if ($key !== null && (preg_match('/\A[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]\z/u', $key) !== 1
+                        || in_array($key, self::RESERVED_KEYS, true))) {
+                        $entry['key'] = null;
+                        $this->logger->warning('Harbor dropped dock key for ' . $entry['id'] . '.');
                     }
                 }
                 $entry['conditions'] = $conditions;
@@ -192,11 +212,23 @@ class ActionRegistry extends Base
             $entry['stepUp'] => 'Dock actions cannot require step-up authentication.',
             array_key_exists('order', $entry) && !is_int($entry['order']) => 'Dock order must be an integer.',
             array_key_exists('phone', $entry) && !is_bool($entry['phone']) => 'Dock phone must be a boolean.',
+            is_string($entry['route']) && !$this->isDockRoute($entry['route'])
+                => 'Dock route must be a route array, an origin-relative path, or an absolute HTTP(S) URL.',
             array_key_exists('panel', $entry) && !is_array($entry['panel'])
                 && (!is_string($entry['panel']) || preg_match('~^/(?!/)~', $entry['panel']) !== 1)
                 => 'Dock panel must be a route array or an origin-relative path.',
             default => null,
         };
+    }
+
+    private function isDockRoute(string $route): bool
+    {
+        if (preg_match('~[\x00-\x20\\\\]~', $route) !== 0) {
+            return false;
+        }
+
+        return preg_match('~\A/(?!/)~', $route) === 1
+            || (preg_match('~\Ahttps?://~i', $route) === 1 && is_string(parse_url($route, PHP_URL_HOST)));
     }
 
     private function isDescriptor(mixed $entry): bool

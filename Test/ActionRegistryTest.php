@@ -263,6 +263,42 @@ class ActionRegistryTest extends Base
         $this->assertSame([], (new ActionRegistry($this->container))->forDock([]));
     }
 
+    /** @dataProvider dockRoutes */
+    public function testDockValidatesStringRoutes(array|string $route, bool $accepted): void
+    {
+        $this->container['hook']->on('kit:actions', fn () => [$this->dockDescriptor(['route' => $route])]);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->exactly($accepted ? 0 : 1))->method('warning')->with($this->stringContains('kit:actions'));
+        unset($this->container['logger']);
+        $this->container['logger'] = $logger;
+
+        $actions = (new ActionRegistry($this->container))->forDock([]);
+
+        $this->assertSame($accepted ? [$route] : [], array_column($actions, 'route'));
+    }
+
+    public static function dockRoutes(): array
+    {
+        return [
+            'script scheme' => ['javascript:alert(1)', false],
+            'leading space' => [' JavaScript:x', false],
+            'leading control' => ["\x01javascript:x", false],
+            'data scheme' => ['data:text/html,x', false],
+            'blob scheme' => ['blob:x', false],
+            'vbscript scheme' => ['vbscript:x', false],
+            'protocol relative' => ['//evil.test/x', false],
+            'backslash relative' => ['/\evil.test', false],
+            'embedded tab' => ["java\tscript:x", false],
+            'space in path' => ['/board/my project', false],
+            'backslash in path' => ['/board\1', false],
+            'absolute URL without host' => ['https:///board/1', false],
+            'origin relative' => ['/board/1', true],
+            'https URL' => ['https://example.test/x', true],
+            'mixed-case http scheme' => ['HtTp://example.test/x', true],
+            'route array' => [['BoardView', 'show', 'project_id' => 1], true],
+        ];
+    }
+
     public function testDockKeysDropReservedModifierAndDuplicateKeysButKeepTheAction(): void
     {
         $this->container['hook']->on('kit:actions', fn () => [
@@ -293,12 +329,31 @@ class ActionRegistryTest extends Base
             'dock.e' => null,
         ], array_column($registry->forDock([]), 'key', 'id'));
         $this->assertSame(['dock.a'], array_column($registry->withKeys(), 'id'));
-        $this->assertSame([
+        $this->assertEqualsCanonicalizing([
             'Harbor dropped dock key for dock.b.',
             'Harbor dropped dock key for dock.c.',
             'Harbor dropped dock key for dock.d.',
             'Harbor dropped dock key for dock.e.',
         ], $warnings);
+    }
+
+    public function testForDockAssignsDuplicateKeysAmongPermittedActionsInDockOrder(): void
+    {
+        $this->container['hook']->on('kit:actions', fn () => [
+            $this->dockDescriptor([
+                'id' => 'dock.h', 'key' => '=',
+                'can' => static fn (array $entity, array $user): bool => $user['id'] === 2,
+            ]),
+            $this->dockDescriptor(['id' => 'dock.v', 'key' => '=', 'order' => 5]),
+        ]);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('warning')->with('Harbor dropped dock key for dock.h.');
+        unset($this->container['logger']);
+        $this->container['logger'] = $logger;
+        $registry = new ActionRegistry($this->container);
+
+        $this->assertSame(['dock.v' => '='], array_column($registry->forDock(['id' => 1]), 'key', 'id'));
+        $this->assertSame(['dock.v' => '=', 'dock.h' => null], array_column($registry->forDock(['id' => 2]), 'key', 'id'));
     }
 
     public function testForDockSortsByOrderThenLabelAndFiltersCan(): void
