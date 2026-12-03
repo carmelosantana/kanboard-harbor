@@ -5,6 +5,7 @@ require_once 'tests/units/Base.php';
 use Kanboard\Core\Controller\Runner;
 use Kanboard\Core\Http\Response;
 use Kanboard\Core\Session\SessionManager;
+use Kanboard\Core\Translator;
 use Kanboard\Plugin\Harbor\Plugin;
 use KanboardTests\units\Base;
 use Symfony\Contracts\EventDispatcher\Event;
@@ -107,6 +108,40 @@ class StyleGuideTest extends Base
         foreach (['kit:actions', 'reckoner.open', "'slot' => 'dock'", "'icon'", "'panel'"] as $snippet) {
             $this->assertStringContainsString($snippet, $code->item(0)->textContent);
         }
+    }
+
+    public function testDockPreviewTracksPageTheme(): void
+    {
+        $this->container['userModel']->update(['id' => 1, 'theme' => 'dark']);
+        $xpath = $this->renderStyleGuide();
+        $preview = $xpath->evaluate('string(//section[@id="style-guide-dock"]/iframe/@srcdoc)');
+        $document = new DOMDocument();
+        $document->loadHTML($preview, LIBXML_NOERROR | LIBXML_NOWARNING);
+
+        $this->assertStringContainsString('theme-dark', $xpath->evaluate('string(/html/@class)'));
+        $this->assertSame($xpath->evaluate('string(/html/@class)'), $document->documentElement->getAttribute('class'));
+    }
+
+    public function testDockPreviewEscapesTranslatedLabels(): void
+    {
+        $locales = Translator::$locales;
+        try {
+            Translator::$locales['Quick actions'] = 'Open "quick actions"';
+            Translator::$locales['Collapse quick actions'] = 'Collapse user&#039;s quick actions';
+            Translator::$locales['Quick actions dock preview'] = 'User "quick actions" preview';
+            $xpath = $this->renderStyleGuide();
+        } finally {
+            Translator::$locales = $locales;
+        }
+
+        $frame = '//section[@id="style-guide-dock"]/iframe';
+        $document = new DOMDocument();
+        $document->loadHTML($xpath->evaluate("string($frame/@srcdoc)"), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $demo = new DOMXPath($document);
+
+        $this->assertSame('Open "quick actions"', $demo->evaluate('string(//nav[@data-demo]/@aria-label)'));
+        $this->assertSame("Collapse user's quick actions", $demo->evaluate('string(//button[@data-dock-collapse]/@aria-label)'));
+        $this->assertSame('User "quick actions" preview', $xpath->evaluate("string($frame/@title)"));
     }
 
     public function testStyleGuideRendersTheMediaContract(): void
