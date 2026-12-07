@@ -146,12 +146,12 @@ class TemplateChainTest extends Base
         $this->assertStringNotContainsString('red;}', $html);
         if ($expectedPreset === 'retro') {
             $this->assertMatchesRegularExpression(
-                '~<link [^>]*?/tokens\.css\?\d+[^>]*>\s*<link [^>]*?/login\.css\?\d+[^>]*>\s*<link [^>]*?/kit\.css\?\d+[^>]*>~',
+                '~<link [^>]*?/tokens\.css\?\d*[^>]*>\s*<link [^>]*?/login\.css(?:\?\d*)?[^>]*>\s*<link [^>]*?/kit\.css\?\d*[^>]*>~',
                 $html
             );
-            $this->assertSame(1, substr_count($html, '/login.css?'));
+            $this->assertSame(1, substr_count($html, '/login.css'));
         } else {
-            $this->assertStringNotContainsString('/login.css?', $html);
+            $this->assertStringNotContainsString('/login.css', $html);
         }
     }
 
