@@ -95,29 +95,28 @@ class ThemeControllerTest extends Base
     {
         $this->container['userSession']->initialize($this->container['userModel']->getById(1));
         (new Plugin($this->container))->initialize();
-        $html = $this->container['template']->render('header/user_dropdown');
+        $html = $this->container['template']->render('Harbor:header/user_menu', ['extras' => '']);
 
         $this->assertStringContainsString('<form method="post"', $html);
         $this->assertStringContainsString('name="csrf_token"', $html);
         foreach (['light', 'dark', 'auto'] as $mode) {
             $this->assertStringContainsString('action=set&amp;plugin=Harbor&amp;mode=' . $mode, $html);
         }
-        $this->assertStringContainsString('dropdown-menu-link-icon', $html);
+        $this->assertStringContainsString('data-slot="user-menu-trigger" popovertarget="harbor-user-menu"', $html);
         $this->assertStringNotContainsString('<style', $html);
     }
 
-    public function testHeaderChainsThePreviouslyRegisteredDropdown(): void
+    public function testHeaderChainsThePreviouslyRegisteredHeaderForGuests(): void
     {
-        $this->container['userSession']->initialize($this->container['userModel']->getById(1));
         $template = $this->container['template'];
-        $template->setTemplateOverride('header/user_dropdown', 'Harbor:../Test/fixtures/user-dropdown');
+        $template->setTemplateOverride('header', 'Harbor:../Test/fixtures/user-dropdown');
 
         (new Plugin($this->container))->initialize();
         (new Plugin($this->container))->initialize();
-        $html = $template->render('header/user_dropdown', ['dropdownLabel' => 'Previous dropdown']);
+        $html = $template->render('header', ['dropdownLabel' => 'Previous header', 'title' => 'Any']);
 
-        $this->assertSame(1, substr_count($html, '<div id="fake-user-dropdown">Previous dropdown</div>'));
-        $this->assertSame(1, substr_count($html, 'class="harbor-theme-toggle"'));
+        $this->assertSame(1, substr_count($html, '<div id="fake-user-dropdown">Previous header</div>'));
+        $this->assertStringNotContainsString('data-slot="app-header"', $html);
     }
 
     public function testLegacySystemThemeMigratesOnceAfterTheSessionOpens(): void

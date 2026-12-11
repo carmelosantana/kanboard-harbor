@@ -44,7 +44,8 @@ ob_start();
 
 <section id="style-guide-phone">
     <h3><?= t('Phone') ?></h3>
-    <iframe title="<?= $this->text->e(t('Phone kit preview')) ?>" width="280" height="320" sandbox="allow-same-origin"
+    <iframe title="<?= $this->text->e(t('Phone kit preview')) ?>" width="320" height="320" sandbox="allow-same-origin"
+        style="border: 1px solid var(--border, #ddd); border-radius: var(--radius-lg, .5rem)"
         srcdoc="<?= htmlspecialchars($preview, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"></iframe>
     <p>Open approval and consent flows in the same window with a return URL. Avoid <code>window.open</code>.</p>
 </section>

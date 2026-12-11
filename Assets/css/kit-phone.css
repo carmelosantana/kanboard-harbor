@@ -17,7 +17,7 @@
     inset-inline: 0;
     bottom: 0;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(5, minmax(max-content, 1fr));
     box-sizing: border-box;
     min-height: calc(var(--tab-bar-h, 3.5rem) + env(safe-area-inset-bottom, 0px));
     padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -30,7 +30,7 @@
   }
 
   [data-slot="tab-bar"]:has([data-tab="quick"]) {
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(6, minmax(max-content, 1fr));
   }
 
   body:has([data-slot="tab-bar"]) [data-slot="save-bar"] {
@@ -59,6 +59,17 @@
     text-decoration: none;
     overflow-wrap: anywhere;
     cursor: pointer;
+  }
+
+  [data-slot="tab"] > .fa {
+    padding: 0;
+  }
+
+  /* Five or six tabs leave about 60px each: a label is one word on one line, never split mid-word. */
+  [data-slot="tab-bar"] > [data-slot="tab"] {
+    font-size: .6875rem;
+    overflow-wrap: normal;
+    white-space: nowrap;
   }
 
   [data-slot="tab"][aria-current="page"] {

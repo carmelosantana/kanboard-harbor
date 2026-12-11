@@ -36,9 +36,10 @@ html ::selection {
   color: var(--foreground, #333);
 }
 
-header {
-  background-color: var(--background, var(--header-background-color, #fbfbfb));
-  border-bottom: 1px solid var(--border, var(--table-border-color, #eee));
+/* Core paints every <header> as the app bar. Inside a card or a message it is only a block. */
+header:not(body > header) {
+  background-color: transparent;
+  border-bottom: 0;
 }
 
 .sidebar {
@@ -54,6 +55,13 @@ a:hover,
 a:focus-visible {
   color: var(--foreground, var(--link-color-focus, #df5353));
   text-decoration: underline;
+}
+
+/* Controls answer hover with their surface; only text links underline. */
+nav a:is(:hover, :focus-visible),
+.page-header li.active a:is(:hover, :focus),
+a:is([data-slot], [role="button"], [role="tab"], [class*="dropdown-menu"]):is(:hover, :focus-visible) {
+  text-decoration: none;
 }
 
 a:focus-visible,
@@ -382,8 +390,20 @@ label:has(> input[type="radio"]) > input {
   margin-bottom: 0.75rem;
 }
 
+/* A dot on the label marks a required field; core's asterisk wraps under the input. */
 .form-required {
-  color: var(--destructive, #a52824);
+  display: none;
+}
+
+label:has(+ :required)::after {
+  content: "";
+  display: inline-block;
+  width: .3125rem;
+  height: .3125rem;
+  margin-inline-start: .375rem;
+  border-radius: 50%;
+  background: var(--destructive, #a52824);
+  vertical-align: middle;
 }
 
 .form-actions {
@@ -654,8 +674,8 @@ fieldset legend {
 }
 
 :root .btn:hover {
-  background: var(--accent, #eee);
-  color: var(--accent-foreground, #333);
+  background: var(--secondary, #eee);
+  color: var(--secondary-foreground, #333);
   border-color: var(--input, #ccc);
   text-decoration: none;
 }
@@ -664,6 +684,10 @@ fieldset legend {
   outline: none;
   border-color: var(--ring, #2472a4);
   box-shadow: var(--ring-shadow, 0 0 0 2px #2472a4);
+}
+
+:root .btn[hidden] {
+  display: none;
 }
 
 :root .btn:disabled,
@@ -723,8 +747,39 @@ fieldset legend {
   box-shadow: var(--shadow-lg, 0 10px 15px -3px rgb(0 0 0 / 0.1));
 }
 
+#modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 0;
+  padding: 0;
+}
+
+#modal-close-button {
+  position: absolute;
+  top: var(--space-3, .75rem);
+  right: var(--space-3, .75rem);
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-md, .375rem);
+  background: var(--card, #fff);
+  color: var(--muted-foreground, #555);
+  text-decoration: none;
+}
+
+#modal-close-button:hover {
+  background: var(--secondary, #eee);
+  color: var(--foreground, #333);
+}
+
 #modal-content {
   padding: var(--space-6, 1.5rem);
+}
+
+#modal-content .page-header:first-child {
+  padding-inline-end: 2.5rem;
 }
 
 @keyframes backdropFadeIn {
@@ -772,7 +827,7 @@ fieldset legend {
   }
 }
 
-/* --- Tables: flat, hairline dividers --------------------------------- */
+/* --- Tables: flat; one hairline under the header, faint row lines ------ */
 table {
   border-collapse: collapse;
   border-spacing: 0;
@@ -786,19 +841,29 @@ table th {
   text-align: left;
   padding: var(--space-2, .5rem) var(--space-3, .75rem);
   border: 0;
-  border-bottom: 1px solid var(--border, #ddd);
+  box-shadow: inset 0 -1px var(--border, #ddd);
   font-size: 0.8125rem;
 }
 
 table td {
   padding: var(--space-2, .5rem) var(--space-3, .75rem);
   border: 0;
-  border-bottom: 1px solid var(--border, #ddd);
+  box-shadow: inset 0 -1px var(--row-line, #eee);
   background-color: transparent;
 }
 
+/* A row header is part of its row: the heading line is for the column headers only. */
+table tbody th {
+  box-shadow: inset 0 -1px var(--row-line, #eee);
+}
+
+table tr:last-child td,
+table tbody tr:last-child th {
+  box-shadow: none;
+}
+
 table tr:hover td {
-  background-color: color-mix(in oklch, var(--muted, #eee) 50%, transparent);
+  background-color: color-mix(in oklch, var(--secondary, #eee) 60%, transparent);
 }
 
 /* Calendars are tables too; keep them flat on hover. */
@@ -816,22 +881,33 @@ table tr:hover td {
   overflow-x: auto;
 }
 
+/* Lists are stacks of rounded rows: space and a hover surface, no rules between them. */
 .table-list-header {
+  padding-inline: var(--space-3, .75rem);
   background-color: transparent;
   border: 0;
-  border-bottom: 1px solid var(--border, #ddd);
   color: var(--muted-foreground, #555);
   font-size: 0.8125rem;
   font-weight: 500;
 }
 
-.table-list-row {
-  border-bottom: 1px solid var(--border, #ddd);
+:root .table-list-row,
+:root .table-list-row.table-border-left,
+:root .table-list-row:hover {
+  padding: var(--space-2, .5rem) var(--space-3, .75rem);
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: var(--radius-md, .375rem);
   transition: background-color var(--transition-fast, 150ms ease);
 }
 
-.table-list-row:hover {
-  background-color: color-mix(in oklch, var(--muted, #eee) 50%, transparent);
+:root .table-list-row:nth-child(odd) {
+  background: transparent;
+}
+
+:root .table-list-row:hover,
+:root .table-list-row:nth-child(odd):hover {
+  background-color: var(--secondary, #eee);
 }
 
 /* Admin/settings lists are rows, not prose — no bullets. */
@@ -948,12 +1024,22 @@ ul.listing ul,
   line-height: 1.5;
 }
 
+/* Core's flash message: keep it clear of the dock and the phone tab bar. */
+.alert.alert-fade-out {
+  bottom: calc(var(--space-4, 1rem) + var(--dock-clearance, 0px) + var(--tab-bar-h, 0px) + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  width: max-content;
+  max-width: min(32rem, calc(100vw - 2rem));
+  translate: -50% 0;
+  box-shadow: var(--shadow-lg, 0 8px 24px #0003);
+}
+
 .alert-success {
   border-color: color-mix(in oklch, var(--alert-color-success, #287a43) 45%, var(--border, #ddd));
 }
 
 .alert-error {
-  color: var(--destructive, #a52824);
+  color: var(--destructive-text, var(--destructive, #a52824));
   border-color: color-mix(in oklch, var(--destructive, #a52824) 45%, var(--border, #ddd));
 }
 
@@ -1018,7 +1104,8 @@ html body > header {
   align-items: center;
   gap: var(--space-2, .5rem) var(--space-3, .75rem);
   padding: var(--space-2, .5rem) var(--space-4, 1rem);
-  border-bottom: 1px solid var(--border, #dedede);
+  border-bottom: 0;
+  box-shadow: inset 0 -1px var(--row-line, #eee);
   background-color: var(--background, #fff);
 }
 
@@ -1036,7 +1123,7 @@ html body > header > .menus-container {
 }
 
 html body > header > .board-selector-container:not(:empty) {
-  flex: 0 1 20rem;
+  flex: 0 1 auto;
 }
 
 html body > header h1 {
@@ -1059,8 +1146,12 @@ html .project-header {
   flex-wrap: wrap;
   gap: var(--space-2, .5rem);
   padding-block: var(--space-2, .5rem);
-  margin-bottom: var(--space-4, 1rem);
-  border-bottom: 1px solid var(--row-line, #eee);
+  margin-bottom: var(--space-3, .75rem);
+}
+
+/* The row spaces its children with gap, so a hooked child brings no margin of its own. */
+html .project-header > :not(.dropdown-component, .views-switcher, .views-switcher-component, .filter-box-component) {
+  margin: 0;
 }
 
 html .project-header > :is(.dropdown-component, .views-switcher, .views-switcher-component) {
@@ -1078,7 +1169,10 @@ html .project-header :is(.views-switcher, .views-switcher-component) > .views {
   white-space: nowrap;
 }
 
-html .project-header .views > li {
+/* Match the :first-child/:last-child rule above, or the outer tabs keep height: 100%. */
+html .project-header .views > li,
+html .project-header .views > li:first-child,
+html .project-header .views > li:last-child {
   flex: none;
   height: auto;
   align-self: stretch;
@@ -1105,7 +1199,7 @@ html .project-header > .filter-box-component {
 :root .sidebar > ul li.active {
   padding-left: 0.5rem;
   border: 0;
-  background-color: var(--accent, #eee);
+  background-color: var(--secondary, #eee);
 }
 
 :root .sidebar > ul li a {
@@ -1116,9 +1210,29 @@ html .project-header > .filter-box-component {
 
 :root .sidebar > ul li:hover a,
 :root .sidebar > ul li.active a {
-  color: var(--accent-foreground, #333);
-  font-weight: 500;
+  color: var(--foreground, #333);
   text-decoration: none;
+}
+
+:root .sidebar > ul li.active a {
+  font-weight: 500;
+}
+
+/* Sidebar group names are labels, not headings competing with the page title. */
+:root .sidebar > h2,
+:root .sidebar > .sidebar-title h2 {
+  margin: var(--space-4, 1rem) var(--space-2, .5rem) var(--space-1, .25rem);
+  padding: 0;
+  border: 0;
+  color: var(--muted-foreground, #555);
+  font-size: .75rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+:root .sidebar > :is(h2, .sidebar-title):first-child,
+:root .sidebar > .sidebar-title:first-child h2 {
+  margin-top: 0;
 }
 
 /* --- Page header ----------------------------------------------------- */
@@ -1126,10 +1240,57 @@ html .project-header > .filter-box-component {
   margin-bottom: var(--space-4, 1rem);
 }
 
+/* The page's own actions: quiet inline buttons, not a row of large links. */
+.page-header > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1, .25rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page-header > ul > li {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  color: var(--muted-foreground, #555);
+  line-height: 1.25;
+}
+
+.page-header > ul > li > a,
+.page-header > ul > li > .dropdown > a {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  min-height: 2rem;
+  padding: 0 var(--space-2, .5rem);
+  border-radius: var(--radius-md, .375rem);
+  color: var(--muted-foreground, #555);
+  font-size: var(--control-font-size, .875rem);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.page-header > ul > li > a:is(:hover, :focus-visible),
+.page-header > ul > li > .dropdown > a:is(:hover, :focus-visible, .active-dropdown-menu),
+.page-header > ul > li.active > a {
+  background: var(--secondary, #eee);
+  color: var(--foreground, #333);
+  text-decoration: none;
+}
+
+.page-header > ul > li .fa-fw {
+  width: auto;
+}
+
 .page-header h2 {
   color: var(--foreground, #333);
-  border-bottom: 1px solid var(--border, #ddd);
-  padding-bottom: var(--space-2, .5rem);
+  border-bottom: 0;
+  padding-bottom: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -.01em;
 }
 
 /* --- Comments -------------------------------------------------------- */
@@ -1155,23 +1316,36 @@ html .project-header > .filter-box-component {
 /* --- Code ------------------------------------------------------------ */
 .markdown pre,
 code {
-  background-color: var(--muted, #eee);
+  background-color: var(--secondary, #eee);
   color: var(--foreground, #333);
   border: 1px solid var(--border, #ddd);
   border-radius: var(--radius-sm, .25rem);
   font-family: var(--font-mono, monospace);
 }
 
+/* A code block is one surface; the code inside does not draw its own box on every line. */
+pre:has(> code) {
+  overflow-x: auto;
+  padding: var(--space-3, .75rem) var(--space-4, 1rem);
+  border: 1px solid var(--row-line, #ddd);
+  border-radius: var(--radius-md, .375rem);
+  background-color: var(--card, #f8f8f8);
+  font-size: .8125rem;
+  line-height: 1.5;
+}
+
+pre > code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: inherit;
+}
+
 /* ============================================================
    SHARED PRIMITIVES (kbx-*) + BRANDING
+   Namespaced classes for other plugins. Each property uses
+   var(--token, fallback), so they render without a preset.
    ============================================================ */
-
-/* ================================
-   KBX- SHARED PRIMITIVES
-   Namespaced, self-contained classes for other plugins (BulkProjectDelete,
-   FeatureSync, etc.). Each property uses var(--token, <hardcoded-fallback>)
-   so they render sanely even when ShadcnTheme is NOT installed.
-   ================================ */
 
 /* kbx-toolbar — a horizontal toolbar strip */
 .kbx-toolbar {
@@ -1247,7 +1421,8 @@ code {
   background-color: rgb(0 0 0 / 0.55);
 }
 
-.kbx-modal__panel {
+/* Any single child is the panel; older templates named it differently. */
+.kbx-modal > * {
   background-color: var(--card, #1c1c1e);
   color: var(--card-foreground, #f5f5f5);
   border: 1px solid var(--border, rgba(255,255,255,0.1));
@@ -1260,13 +1435,7 @@ code {
   overflow-y: auto;
 }
 
-/* Checkbox contrast note (spec §3): with a near-white --primary, the native
-   accent-color checkbox stays readable because the browser auto-selects a
-   contrasting check glyph (dark check on the near-white fill in dark mode,
-   light check on the near-black fill in light mode). So --primary is kept as
-   the accent here. The login page uses a custom appearance:none checkbox whose
-   check is drawn manually — that one is fixed separately in login.css
-   (mask-image + --primary-foreground) so its check follows the token per theme. */
+/* --primary stays the accent: the browser picks a contrasting check glyph. */
 /* kbx-checkbox — styled checkbox */
 .kbx-checkbox {
   display: inline-flex;
@@ -1421,8 +1590,9 @@ code {
   color: inherit;
 }
 
-:root .table-list-row[class*="color-"] {
-  border-left: 3px solid var(--task-accent, var(--border, #ddd));
+:root .table-list-row[class*="color-"],
+:root .table-list-row[class*="color-"]:hover {
+  border-left-color: var(--task-accent, var(--border, #ddd));
 }
 
 :root td[class*="color-"] {
@@ -1435,61 +1605,6 @@ code {
   border-radius: var(--radius-sm, .25rem);
 }
 
-
-.harbor-theme-toggle {
-  position: relative;
-  display: inline-block;
-  margin-inline-end: var(--space-2, 0.5rem);
-}
-
-.harbor-theme-toggle > summary {
-  cursor: pointer;
-}
-
-.harbor-theme-toggle > form {
-  position: absolute;
-  inset-inline-end: 0;
-  z-index: 10;
-  min-width: 7rem;
-  padding: var(--space-1, 0.25rem);
-  border: 1px solid var(--border, #ddd);
-  border-radius: var(--radius-md, 0.375rem);
-  background: var(--popover, #fff);
-  color: var(--popover-foreground, #333);
-  box-shadow: var(--shadow-md, 0 2px 6px #0003);
-}
-
-.harbor-theme-toggle button {
-  display: block;
-  width: 100%;
-  padding: 0.25rem 0.5rem;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.harbor-theme-toggle [role="group"] {
-  margin-top: var(--space-1, 0.25rem);
-  padding-top: var(--space-1, 0.25rem);
-  border-top: 1px solid var(--border, #ddd);
-}
-
-.harbor-theme-toggle [role="group"] > span {
-  display: block;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--muted-foreground, #555);
-}
-
-.harbor-theme-toggle button:hover,
-.harbor-theme-toggle button:focus-visible,
-.harbor-theme-toggle button[aria-pressed="true"] {
-  background: var(--accent, #eee);
-  color: var(--accent-foreground, #333);
-}
 
 /* Kit components */
 :is([data-slot="pill"], [data-slot="callout"]) {
@@ -1667,7 +1782,7 @@ code {
   width: var(--piece-width, 100%);
   height: var(--piece-height, .625rem);
   border-radius: var(--radius-sm, .25rem);
-  background: linear-gradient(100deg, var(--muted, #eee) 30%, var(--accent, #ddd) 50%, var(--muted, #eee) 70%) 100% 0 / 250% 100%;
+  background: linear-gradient(100deg, var(--muted, #eee) 30%, var(--secondary, #f6f6f6) 50%, var(--muted, #eee) 70%) 100% 0 / 250% 100%;
   animation: harbor-skeleton 1.4s ease-in-out infinite;
 }
 

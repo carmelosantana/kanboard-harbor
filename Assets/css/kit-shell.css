@@ -1,0 +1,518 @@
+/* Harbor shell: app header, launcher, user menu, project tabs. */
+
+/* --- App header --- */
+html body > header[data-slot="app-header"] {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2, .5rem);
+  min-height: 3rem;
+  padding: var(--space-1, .25rem) var(--space-4, 1rem);
+}
+
+header[data-slot="app-header"] > .title-container {
+  flex: 1 1 auto;
+}
+
+/* Core's half-opacity red mark disappears on dark surfaces. */
+header[data-slot="app-header"] .logo a,
+header[data-slot="app-header"] .logo a:is(:hover, :focus-visible) {
+  opacity: 1;
+  color: var(--primary, #9b704e);
+}
+
+header[data-slot="app-header"] .logo a span,
+header[data-slot="app-header"] .logo a:is(:hover, :focus-visible) span {
+  color: var(--foreground, #333);
+}
+
+header[data-slot="app-header"] > .board-selector-container:empty {
+  display: none;
+}
+
+header[data-slot="app-header"] > .menus-container {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2, .5rem);
+  margin: 0;
+  font-size: var(--control-font-size, .875rem);
+}
+
+header[data-slot="app-header"] .select-dropdown-input-container {
+  height: 2rem;
+}
+
+header[data-slot="app-header"] .select-dropdown-input-container > * {
+  font-size: .8125rem;
+}
+
+/* One shape for every header control. */
+header[data-slot="app-header"] .menus-container > .notification > a,
+header[data-slot="app-header"] .menus-container > .header-creation-menu > a,
+header[data-slot="app-header"] [data-slot="launcher-trigger"],
+header[data-slot="app-header"] [data-slot="user-menu-trigger"] {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md, .375rem);
+  background: transparent;
+  color: var(--muted-foreground, #555);
+  font-size: .875rem;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--motion-fast, 120ms) ease, color var(--motion-fast, 120ms) ease;
+}
+
+header[data-slot="app-header"] .menus-container > :is(.notification, .header-creation-menu) {
+  display: inline-flex;
+  margin: 0;
+}
+
+header[data-slot="app-header"] .menus-container > .header-creation-menu > a .fa-caret-down {
+  display: none;
+}
+
+/* Core pads icons in links by 3px, which pulls them off centre. */
+header[data-slot="app-header"] .menus-container .fa {
+  width: auto;
+  padding: 0;
+  color: inherit;
+}
+
+header[data-slot="app-header"] .menus-container > .notification > a:is(:hover, :focus-visible),
+header[data-slot="app-header"] .menus-container > .header-creation-menu > a:is(:hover, :focus-visible, .active-dropdown-menu),
+header[data-slot="app-header"] :is([data-slot="launcher-trigger"], [data-slot="user-menu-trigger"]):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--secondary, #eee);
+  color: var(--foreground, #333);
+}
+
+header[data-slot="app-header"] .menus-container > .notification .web-notification-icon {
+  color: var(--primary, #9b704e);
+}
+
+header[data-slot="app-header"] [data-slot="user-menu-trigger"] {
+  border-radius: 50%;
+}
+
+header[data-slot="app-header"] [data-slot="user-menu-trigger"] .avatar {
+  margin: 0;
+}
+
+/* --- Popovers: launcher, user menu, more tabs --- */
+:is([data-slot="launcher"], [data-slot="user-menu"], [data-slot="tabs-more-menu"])[popover] {
+  position: fixed;
+  inset: auto;
+  top: var(--pop-top, 3.25rem);
+  right: var(--pop-right, .75rem);
+  left: var(--pop-left, auto);
+  box-sizing: border-box;
+  max-width: calc(100vw - 1.5rem);
+  max-height: min(calc(100dvh - var(--pop-top, 3.25rem) - 1rem), 36rem);
+  margin: 0;
+  padding: var(--space-2, .5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border, #ddd);
+  border-radius: calc(var(--radius, .5rem) + 4px);
+  background: var(--popover, #fff);
+  color: var(--popover-foreground, #333);
+  box-shadow: var(--shadow-lg, 0 8px 24px #0003);
+  font-size: var(--control-font-size, .875rem);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is([data-slot="launcher"], [data-slot="user-menu"], [data-slot="tabs-more-menu"])[popover] {
+    opacity: 0;
+    translate: 0 -4px;
+    transition: opacity 120ms ease, translate 120ms ease, overlay 120ms allow-discrete, display 120ms allow-discrete;
+  }
+
+  :is([data-slot="launcher"], [data-slot="user-menu"], [data-slot="tabs-more-menu"])[popover]:popover-open {
+    opacity: 1;
+    translate: 0 0;
+  }
+
+  @starting-style {
+    :is([data-slot="launcher"], [data-slot="user-menu"], [data-slot="tabs-more-menu"])[popover]:popover-open {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+}
+
+/* --- Launcher --- */
+[data-slot="launcher"][popover] {
+  width: 27rem;
+  max-height: calc(100dvh - var(--pop-top, 3.25rem) - 1rem);
+}
+
+[data-slot="launcher"] > input[type="search"] {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 2.25rem;
+  margin: 0 0 var(--space-1, .25rem);
+  padding: 0 var(--space-3, .75rem);
+  border: 0;
+  border-radius: var(--radius-md, .375rem);
+  background: var(--muted, #eee);
+  color: inherit;
+  font: inherit;
+  box-shadow: none;
+}
+
+[data-slot="launcher"] > input[type="search"]:focus-visible {
+  outline: 2px solid var(--ring, #9b704e);
+  outline-offset: 0;
+}
+
+[data-slot="launcher"] > section > h2 {
+  margin: var(--space-3, .75rem) var(--space-2, .5rem) var(--space-1, .25rem);
+  padding: 0;
+  border: 0;
+  color: var(--muted-foreground, #555);
+  font-size: .75rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+[data-slot="launcher"] > section > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr));
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-slot="launcher"] li[hidden],
+[data-slot="launcher"] section[hidden] {
+  display: none;
+}
+
+[data-slot="launcher"] li > a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .375rem;
+  padding: var(--space-2, .5rem) .125rem;
+  border-radius: var(--radius, .5rem);
+  color: var(--foreground, #333);
+  text-align: center;
+  text-decoration: none;
+}
+
+[data-slot="launcher"] li > a:is(:hover, :focus-visible) {
+  background: var(--secondary, #eee);
+}
+
+[data-slot="launcher"] li > a:focus-visible {
+  outline: 2px solid var(--ring, #9b704e);
+  outline-offset: -2px;
+}
+
+[data-slot="app-icon"] {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: calc(var(--radius, .5rem) + 2px);
+  background: var(--muted, #eee);
+  color: var(--foreground, #333);
+  font-size: 1rem;
+}
+
+[data-slot="app-icon"] > .fa {
+  width: auto;
+  padding: 0;
+}
+
+[data-slot="app-icon"] > svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+[data-slot="launcher"] li > a:is(:hover, :focus-visible) [data-slot="app-icon"] {
+  background: var(--background, #fff);
+}
+
+[data-slot="app-label"] {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: .75rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+[data-slot="launcher"] > [data-launcher-empty] {
+  margin: var(--space-4, 1rem) 0;
+  color: var(--muted-foreground, #555);
+  text-align: center;
+}
+
+/* --- User menu and menu lists --- */
+[data-slot="user-menu"][popover] {
+  width: 17rem;
+}
+
+[data-slot="user-menu-identity"] {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2, .5rem) var(--space-2, .5rem) var(--space-3, .75rem);
+  line-height: 1.25;
+}
+
+[data-slot="user-menu-identity"] > span {
+  color: var(--muted-foreground, #555);
+  font-size: .8125rem;
+}
+
+:is([data-slot="user-menu"], [data-slot="tabs-more-menu"]) ul,
+ul[data-slot="tabs-more-menu"] {
+  list-style: none;
+}
+
+[data-slot="user-menu"] ul {
+  margin: 0;
+  padding: 0;
+}
+
+[data-slot="user-menu"] > :is(ul, form) + :is(ul, form) {
+  margin-top: var(--space-1, .25rem);
+  padding-top: var(--space-1, .25rem);
+  box-shadow: inset 0 1px var(--row-line, #eee);
+}
+
+:is([data-slot="user-menu"], [data-slot="tabs-more-menu"]) li {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+:is([data-slot="user-menu"], [data-slot="tabs-more-menu"]) li[hidden] {
+  display: none;
+}
+
+:is([data-slot="user-menu"], [data-slot="tabs-more-menu"]) li form {
+  margin: 0;
+}
+
+:is([data-slot="user-menu"], [data-slot="tabs-more-menu"]) li :is(a, button) {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, .5rem);
+  width: 100%;
+  min-height: 2rem;
+  margin: 0;
+  padding: .25rem var(--space-2, .5rem);
+  border: 0;
+  border-radius: var(--radius-md, .375rem);
+  background: transparent;
+  box-shadow: none;
+  color: var(--foreground, #333);
+  font: inherit;
+  font-weight: 400;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+:is([data-slot="user-menu"], [data-slot="tabs-more-menu"]) li :is(a, button):is(:hover, :focus-visible) {
+  background: var(--secondary, #eee);
+  color: var(--foreground, #333);
+}
+
+:is([data-slot="user-menu"], [data-slot="tabs-more-menu"]) li :is(a, button) > :is(.fa, svg) {
+  flex: none;
+  width: 1rem;
+  padding: 0;
+  color: var(--muted-foreground, #555);
+  text-align: center;
+}
+
+:is([data-slot="user-menu"], [data-slot="tabs-more-menu"]) li svg {
+  height: 1rem;
+}
+
+[data-slot="user-menu-appearance"] {
+  display: grid;
+  gap: var(--space-1, .25rem);
+  margin: 0;
+  padding-inline: var(--space-2, .5rem);
+  padding-bottom: var(--space-1, .25rem);
+}
+
+[data-slot="user-menu"] > [data-slot="user-menu-appearance"] {
+  padding-top: var(--space-2, .5rem);
+}
+
+[data-slot="user-menu-appearance"] > [role="group"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, .5rem);
+  min-height: 2rem;
+}
+
+[data-slot="user-menu-appearance"] > [role="group"] > span:first-child {
+  color: var(--muted-foreground, #555);
+  font-size: .8125rem;
+}
+
+[data-slot="segmented"] {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-md, .375rem);
+  background: var(--muted, #eee);
+}
+
+[data-slot="segmented"] > button {
+  height: 1.5rem;
+  margin: 0;
+  padding: 0 var(--space-2, .5rem);
+  border: 0;
+  border-radius: calc(var(--radius-md, .375rem) - 2px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted-foreground, #555);
+  font: inherit;
+  font-size: .75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+[data-slot="segmented"] > button:is(:hover, :focus-visible) {
+  background: transparent;
+  color: var(--foreground, #333);
+}
+
+[data-slot="segmented"] > button[aria-pressed="true"] {
+  background: var(--background, #fff);
+  box-shadow: var(--shadow-xs, 0 1px 2px #0001);
+  color: var(--foreground, #333);
+  font-weight: 500;
+}
+
+/* --- Project tab strip --- */
+@media (min-width: 641px) {
+  html .project-header:has([data-slot="project-tabs"]) {
+    flex-wrap: nowrap;
+  }
+
+  html .project-header > .views-switcher-component:has([data-slot="project-tabs"]) {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  html .project-header:has([data-slot="project-tabs"]) > .filter-box-component {
+    flex: 1 1 14rem;
+    min-width: 12rem;
+  }
+
+  html .project-header ul.views[data-slot="project-tabs"] {
+    display: flex;
+    overflow: hidden;
+  }
+}
+
+:root ul.views[data-slot="project-tabs"] > li[hidden] {
+  display: none;
+}
+
+:root ul.views[data-slot="project-tabs"] > li :is(a, button) > svg {
+  flex: none;
+  width: .875rem;
+  height: .875rem;
+}
+
+:root ul.views[data-slot="project-tabs"] > li :is(a, button) > .fa-fw {
+  width: auto;
+  padding: 0;
+}
+
+:root ul.views[data-slot="project-tabs"] > li > button {
+  height: 100%;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+:root ul.views[data-slot="project-tabs"] > li > button:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  color: var(--foreground, #333);
+}
+
+[data-slot="tabs-more-menu"][popover] {
+  min-width: 12rem;
+  right: auto;
+  left: var(--pop-left, auto);
+}
+
+[data-slot="tabs-more-menu"] li.active a {
+  font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  header[data-slot="app-header"] > :is(.board-selector-container, .title-container) {
+    display: none;
+  }
+
+  header[data-slot="app-header"] > .menus-container {
+    flex: 1;
+    justify-content: space-between;
+  }
+
+  [data-slot="launcher"][popover],
+  [data-slot="user-menu"][popover] {
+    right: .75rem;
+    left: .75rem;
+    width: auto;
+  }
+}
+
+/* --- Settings sidebar: two groups and a filter --- */
+[data-slot="settings-nav"] > [data-nav-filter] {
+  box-sizing: border-box;
+  width: 100%;
+  height: 2rem;
+  margin: 0 0 var(--space-3, .75rem);
+  padding: 0 var(--space-2, .5rem);
+  font-size: var(--control-font-size, .875rem);
+}
+
+:root [data-slot="settings-nav"] > [data-nav-filter] + h2 {
+  margin-top: 0;
+}
+
+[data-slot="settings-nav"] :is(ul, li, h2, input)[hidden] {
+  display: none;
+}
+
+[data-slot="settings-nav"] > [data-nav-empty] {
+  margin: var(--space-2, .5rem);
+  color: var(--muted-foreground, #555);
+  font-size: var(--control-font-size, .875rem);
+}
+
+@media print {
+  header[data-slot="app-header"] .menus-container {
+    display: none;
+  }
+}

@@ -5,6 +5,51 @@ All notable changes to Harbor (formerly ShadcnTheme) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.8.0 — 2026-12-11
+
+### Added
+
+- Added an app launcher to the header. It lists every user tool, then admin tools, with a filter and arrow-key navigation. Plugins register apps through the new `kit:apps` hook; plain links in the user menu and the dashboard sidebar move there automatically. See the [shell guide](docs/shell.md).
+- Added `template:harbor:header:search` and `template:harbor:header:status` for a search field and one status item in the header.
+- Project tabs keep Overview, Board and List first, sort plugin tools by name and move the ones that do not fit into a **More** menu.
+- The admin settings sidebar groups pages under **Kanboard** and **Plugins**, sorts plugin pages by name and adds a filter field.
+- Published `--dock-clearance` so a full-height screen can stop above the dock.
+
+### Changed
+
+- The user menu now holds the signed-in user, **My profile**, theme, density, single-key shortcuts, documentation and logout. Apps moved to the launcher.
+- Replaced divider lines under the header, page titles, list rows and activity rows with spacing and a quiet hover surface. Table rows keep one hairline.
+- Restyled the dock as a smaller pill with a tooltip that shows each action's key.
+- Enter no longer sends a chat composer while its suggestion list is open.
+- Harbor's own settings pages are listed as **Harbor · Appearance** and **Harbor · Style guide**.
+- Buttons hover on the neutral surface instead of the preset's accent colour.
+- A required field shows a small dot beside its label. Core's trailing asterisk, which wrapped under the input, is hidden.
+- The header on a phone drops the page title and spreads its controls across the bar.
+- The header's project switcher, search field and buttons share one 32px height and an 8px gap. The status item now follows the search field, next to the other icon buttons.
+- Links that act as controls (anything in a `<nav>`, page-header actions and the active page-header tab, dropdown triggers, `a[data-slot]`, `role="button"` and `role="tab"`) no longer underline on hover; text links still do.
+- Header icons share one colour; the plus and the bell were brighter than the rest.
+- Launcher icons are 16px so they sit on whole pixels in Chrome and Firefox.
+- Harbor's header surface applies to the app bar only, not to every `<header>` on the page.
+
+### Fixed
+
+- Dock actions registered with core's `[controller, action, [params]]` route shape opened "Controller not found".
+- The first and last project tabs were shorter than the rest.
+- The dock preview in the style guide showed no icons.
+- Code blocks drew a box around every line.
+- Phone tab bar labels broke mid-word on narrow screens.
+- The loading skeleton flashed the preset's accent colour.
+- Flash messages no longer cover the dock or the phone tab bar.
+- Error alerts were hard to read in dark themes.
+- Row headers in a table body drew the column-heading line.
+- A button with the `hidden` attribute stayed visible.
+- A clicked default button kept the preset's accent colour while focused.
+- Opening the **+** menu in the header shrank its button and moved the controls beside it. Page-header menus had the same fault.
+- The modal close button sat against the corner. It now has space around it and stays in view while a long modal scrolls.
+- Icons in the header, launcher, menus, project tabs, dock and phone tab bar sat 1.5px left of centre.
+- The project switcher reserved 320px in the header and left a gap beside it.
+- `.kbx-modal` gives a surface to any single child, not only to `.kbx-modal__panel`.
+
 ## 2.7.0 — 2026-12-02
 
 ### Added

@@ -29,6 +29,8 @@
     if (event.defaultPrevented || event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
     const textarea = event.target;
     if (!textarea.matches?.('textarea') || !textarea.form?.matches('[data-slot="composer"]')) return;
+    // An open suggestion list (mentions, skills) owns Enter: it picks the option.
+    if (textarea.getAttribute('aria-activedescendant') || textarea.getAttribute('aria-expanded') === 'true') return;
 
     event.preventDefault();
     textarea.form.requestSubmit();

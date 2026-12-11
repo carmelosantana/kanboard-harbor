@@ -12,6 +12,8 @@ use Kanboard\Plugin\Harbor\Helper\HarborHelper;
 use Kanboard\Plugin\Harbor\Helper\KitHelper;
 use Kanboard\Plugin\Harbor\Phone\LastProject;
 use Kanboard\Plugin\Harbor\Phone\PhoneTabs;
+use Kanboard\Plugin\Harbor\Shell\AppRegistry;
+use Kanboard\Plugin\Harbor\Shell\Shell;
 use Kanboard\Plugin\Harbor\Theme\PresetRegistry;
 use Kanboard\Plugin\Harbor\Theme\TemplateChain;
 use Kanboard\Plugin\Harbor\Theme\ThemeColors;
@@ -50,6 +52,8 @@ class Plugin extends Base
             PresetRegistry::fromHook($container['hook'], $container['logger']);
         $this->container['harborTheme'] = static fn ($container) =>
             new ThemeColors($container['harborPresetRegistry'], $container['configModel']);
+        $this->container['harborAppRegistry'] = static fn ($container) => new AppRegistry($container);
+        $this->container['harborShell'] = static fn ($container) => new Shell($container);
         $this->helper->register('harbor', HarborHelper::class);
         $this->helper->register('kit', KitHelper::class);
         $this->hook->on('kit:actions', $this->subtaskActions(...));
@@ -68,6 +72,15 @@ class Plugin extends Base
         $this->hook->on('kit:modules', fn (string $controller): array =>
             $this->dockActions($controller) === [] ? [] : ['dock']
         );
+        $this->hook->on('kit:modules', fn (): array => $this->userSession->isLogged() ? ['shell'] : []);
+        $this->hook->on(AppRegistry::HOOK, static fn (): array => [[
+            'id' => 'harbor.inbox',
+            'label' => t('Inbox'),
+            'icon' => 'inbox',
+            'route' => ['HarborInboxController', 'show', 'plugin' => 'Harbor'],
+            'order' => 30,
+            'keywords' => ['activity', 'notifications'],
+        ]]);
         $this->hook->on('harbor:phone:tabs', fn (): array => [
             'id' => 'inbox',
             'label' => t('Inbox'),
@@ -153,6 +166,10 @@ class Plugin extends Base
         }
 
         $params = array_diff_key($route, [0 => true, 1 => true, 'controller' => true, 'action' => true]);
+        // Accept core's href($controller, $action, $params) shape as well as flat named params.
+        if (is_array($params[2] ?? null)) {
+            $params = $params[2] + array_diff_key($params, [2 => true]);
+        }
         // Core's href() escapes query separators. The template escapes the complete attribute.
         return str_replace('&amp;', '&', $this->helper->url->href($controller, $action, $params));
     }
@@ -340,8 +357,11 @@ class Plugin extends Base
         $template = $this->template;
         TemplateChain::register($template, 'layout', 'Harbor:layout');
 
-        // Place the POST form beside the dropdown, outside the menu cloned by core.
-        TemplateChain::register($template, 'header/user_dropdown', 'Harbor:header/theme_toggle');
+        // The shell owns the header, the project tab strip and the dashboard sidebar's plugin links.
+        TemplateChain::register($template, 'header', 'Harbor:header/app_header');
+        TemplateChain::register($template, 'project_header/views', 'Harbor:project_header/views');
+        TemplateChain::register($template, 'dashboard/sidebar', 'Harbor:dashboard/sidebar_shell');
+        TemplateChain::register($template, 'config/sidebar', 'Harbor:config/sidebar_shell');
 
         $template->setTemplateOverride('auth/index', 'Harbor:auth/index');
         $template->setTemplateOverride('twofactor/check', 'Harbor:twofactor/check');
@@ -402,7 +422,7 @@ class Plugin extends Base
      */
     public function getPluginVersion(): string
     {
-        return '2.7.0';
+        return '2.8.0';
     }
 
     /**

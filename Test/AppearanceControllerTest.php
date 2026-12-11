@@ -22,7 +22,7 @@ class AppearanceControllerTest extends Base
             $document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING);
             $xpath = new DOMXPath($document);
 
-            $links = $xpath->query('//li[normalize-space(text()) = "Harbor"]/ul/li/a[normalize-space(.) = "Appearance"]');
+            $links = $xpath->query('//div[@data-slot="settings-nav"]/ul/li/a[normalize-space(.) = "Harbor · Appearance"]');
             $this->assertSame(1, $links->length);
             $this->assertSame($url, $links->item(0)->getAttribute('href'));
 

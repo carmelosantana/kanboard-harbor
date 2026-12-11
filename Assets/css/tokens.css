@@ -322,7 +322,7 @@ html:root {
   --button-default-background-color: var(--secondary);
   --button-default-border-color: var(--border);
   --button-default-color-focus: var(--secondary-foreground);
-  --button-default-background-color-focus: var(--accent);
+  --button-default-background-color-focus: var(--secondary);
   --button-default-border-color-focus: var(--border);
 
   --button-primary-color: var(--primary-foreground);

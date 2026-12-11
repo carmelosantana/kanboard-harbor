@@ -33,7 +33,8 @@ class PhoneCssTest extends TestCase
             'inset-inline:\s*0',
             'bottom:\s*0',
             'display:\s*grid',
-            'grid-template-columns:\s*repeat\(5,\s*1fr\)',
+            // Equal columns that still grow to fit a long label ("Dashboard" at 320px).
+            'grid-template-columns:\s*repeat\(5,\s*minmax\(max-content,\s*1fr\)\)',
             'padding-bottom:\s*' . self::BOTTOM_INSET,
             '--tab-bar-h:\s*[^;]+',
         ] as $declaration) {

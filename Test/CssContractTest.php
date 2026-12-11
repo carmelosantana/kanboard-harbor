@@ -99,22 +99,23 @@ class CssContractTest extends Base
         );
     }
 
-    public function testThemeMenuDensityGroupIsASubduedSection(): void
+    public function testUserMenuAppearanceRowsPairASubduedLabelWithASegmentedControl(): void
     {
-        $css = $this->css('kit.css');
+        $css = $this->css('kit-shell.css');
         $rule = function (string $selector) use ($css): string {
             $this->assertSame(1, preg_match('/' . preg_quote($selector, '/') . '\s*\{([^}]*)\}/', $css, $m), $selector);
             return $m[1];
         };
 
-        $group = $rule('.harbor-theme-toggle [role="group"]');
-        $this->assertMatchesRegularExpression('/border-top:\s*1px solid var\(--border,/', $group);
+        $group = $rule('[data-slot="user-menu-appearance"] > [role="group"]');
+        $this->assertMatchesRegularExpression('/justify-content:\s*space-between/', $group);
+        $this->assertStringNotContainsString('border', $group);
 
-        $label = $rule('.harbor-theme-toggle [role="group"] > span');
-        $this->assertMatchesRegularExpression('/display:\s*block/', $label);
-        $this->assertMatchesRegularExpression('/font-size:\s*0\.75rem/', $label);
+        $label = $rule('[data-slot="user-menu-appearance"] > [role="group"] > span:first-child');
         $this->assertMatchesRegularExpression('/color:\s*var\(--muted-foreground,/', $label);
-        $this->assertMatchesRegularExpression('/padding:\s*0\.25rem 0\.5rem/', $label);
+
+        $pressed = $rule('[data-slot="segmented"] > button[aria-pressed="true"]');
+        $this->assertMatchesRegularExpression('/background:\s*var\(--background,/', $pressed);
     }
 
     public function testKitVariablesHaveFallbacks(): void
@@ -198,6 +199,91 @@ class CssContractTest extends Base
         }
         $this->assertMatchesRegularExpression('/bottom:\s*[^;]*var\(--dock-offset,\s*[^)]+\)/', $declarations['[data-slot="toaster"]'] ?? '');
         $this->assertDoesNotMatchRegularExpression('/\bvar\(\s*--[\w-]+\s*\)/', $css);
+    }
+
+    private static function stripCssComments(string $css): string
+    {
+        return preg_replace('~/\*.*?\*/~s', '', $css);
+    }
+
+    public function testOpenDropdownTriggersKeepTheirShape(): void
+    {
+        // Core swaps a trigger's dropdown-menu class for active-dropdown-menu while its menu is open,
+        // so no sizing rule may depend on the closed class.
+        $kit = self::stripCssComments(file_get_contents(__DIR__ . '/../Assets/css/kit.css'));
+        $shell = self::stripCssComments(file_get_contents(__DIR__ . '/../Assets/css/kit-shell.css'));
+
+        $this->assertStringNotContainsString('a.dropdown-menu', $kit . $shell);
+        $this->assertMatchesRegularExpression('/\.header-creation-menu > a,/', $shell);
+        $this->assertMatchesRegularExpression('/\.header-creation-menu > a:is\([^)]*\.active-dropdown-menu\)/', $shell);
+        $this->assertMatchesRegularExpression('/\.page-header > ul > li > \.dropdown > a:is\([^)]*\.active-dropdown-menu\)/', $kit);
+    }
+
+    public function testRequiredFieldsAreMarkedOnTheLabel(): void
+    {
+        $kit = self::stripCssComments(file_get_contents(__DIR__ . '/../Assets/css/kit.css'));
+
+        $this->assertMatchesRegularExpression('/\.form-required\s*\{\s*display:\s*none;\s*\}/', $kit);
+        $this->assertMatchesRegularExpression('/label:has\(\+ :required\)::after\s*\{[^}]*border-radius:\s*50%;/', $kit);
+    }
+
+    public function testModalCloseButtonSitsInsideTheCorner(): void
+    {
+        $kit = self::stripCssComments(file_get_contents(__DIR__ . '/../Assets/css/kit.css'));
+
+        $this->assertMatchesRegularExpression(
+            '/#modal-close-button\s*\{[^}]*top:\s*var\(--space-3, \.75rem\);[^}]*right:\s*var\(--space-3, \.75rem\);[^}]*width:\s*2rem;/',
+            $kit
+        );
+        // The button is a grid, so a hover underline would reach its icon; the id outranks `a:hover`.
+        $this->assertMatchesRegularExpression('/#modal-close-button\s*\{[^}]*text-decoration:\s*none;/', $kit);
+    }
+
+    public function testControlLinksDoNotUnderlineOnHover(): void
+    {
+        // A control answers hover with its surface. Only text links underline.
+        $kit = self::stripCssComments(file_get_contents(__DIR__ . '/../Assets/css/kit.css'));
+
+        $this->assertMatchesRegularExpression(
+            '/nav a:is\(:hover, :focus-visible\),\s*'
+            // Core underlines `.page-header li.active a:hover` at (0,3,2); this has to match it.
+            . '\.page-header li\.active a:is\(:hover, :focus\),\s*'
+            . 'a:is\(\[data-slot\], \[role="button"\], \[role="tab"\], \[class\*="dropdown-menu"\]\):is\(:hover, :focus-visible\)\s*'
+            . '\{\s*text-decoration:\s*none;\s*\}/',
+            $kit
+        );
+    }
+
+    public function testHeaderControlsShareOneHeightAndGap(): void
+    {
+        $shell = self::stripCssComments(file_get_contents(__DIR__ . '/../Assets/css/kit-shell.css'));
+
+        foreach (['html body > header[data-slot="app-header"]', 'header[data-slot="app-header"] > .menus-container'] as $selector) {
+            $this->assertMatchesRegularExpression('/' . preg_quote($selector, '/') . '\s*\{[^}]*gap:\s*var\(--space-2, \.5rem\);/', $shell, $selector);
+        }
+        $this->assertMatchesRegularExpression(
+            '/header\[data-slot="app-header"\] \.select-dropdown-input-container\s*\{\s*height:\s*2rem;/',
+            $shell
+        );
+        $this->assertDoesNotMatchRegularExpression('/user-menu-trigger"\]\s*\{[^}]*margin-inline-start/', $shell);
+
+        $header = file_get_contents(__DIR__ . '/../Template/header/app_header.php');
+        $this->assertLessThan(strpos($header, 'template:harbor:header:status'), strpos($header, 'template:harbor:header:search'));
+    }
+
+    public function testShellIconsCarryNoSidePadding(): void
+    {
+        // Core pads every icon inside a link by 3px, which pulls a lone glyph off centre.
+        foreach ([
+            'kit-shell.css' => ['header[data-slot="app-header"] .menus-container .fa', '[data-slot="app-icon"] > .fa'],
+            'kit-float.css' => ['[data-slot="dock"] > * > .fa'],
+            'kit-phone.css' => ['[data-slot="tab"] > .fa'],
+        ] as $file => $selectors) {
+            $css = self::stripCssComments(file_get_contents(__DIR__ . '/../Assets/css/' . $file));
+            foreach ($selectors as $selector) {
+                $this->assertMatchesRegularExpression('/' . preg_quote($selector, '/') . '\s*\{[^}]*padding:\s*0;/', $css, $selector);
+            }
+        }
     }
 
     public function testPluginRegistersTheTokenStylesheetBeforeTheKit(): void

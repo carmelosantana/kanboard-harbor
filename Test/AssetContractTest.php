@@ -17,6 +17,7 @@ class AssetContractTest extends Base
     private const GLOBAL_GZIP_BUDGET = 20_000;
     private const PHONE_GZIP_BUDGET = 6_000;
     private const DOCK_GZIP_BUDGET = 3_000;
+    private const SHELL_GZIP_BUDGET = 5_000;
 
     public function testGlobalAssetsAndGzipBudget(): void
     {
@@ -49,6 +50,18 @@ class AssetContractTest extends Base
 
         $this->assertSame(6_000, self::PHONE_GZIP_BUDGET);
         $this->assertLessThanOrEqual(self::PHONE_GZIP_BUDGET, $bytes);
+    }
+
+    public function testShellModuleGzipBudget(): void
+    {
+        $bytes = 0;
+        foreach (['Assets/css/kit-shell.css', 'Assets/js/kit-shell.js'] as $path) {
+            $file = dirname(__DIR__) . '/' . $path;
+            $this->assertFileExists($file);
+            $bytes += strlen(gzencode(file_get_contents($file), 9));
+        }
+
+        $this->assertLessThanOrEqual(self::SHELL_GZIP_BUDGET, $bytes);
     }
 
     public function testDockScriptBudget(): void
@@ -152,19 +165,19 @@ class AssetContractTest extends Base
         return [
             'inbox' => [
                 'HarborInboxController',
-                [...self::GLOBAL_CSS, 'plugins/Harbor/Assets/css/kit-panes.css', 'plugins/Harbor/Assets/css/kit-phone.css'],
-                [...self::GLOBAL_JS, 'plugins/Harbor/Assets/js/kit-panes.js', 'plugins/Harbor/Assets/js/kit-phone.js'],
+                [...self::GLOBAL_CSS, 'plugins/Harbor/Assets/css/kit-panes.css', 'plugins/Harbor/Assets/css/kit-phone.css', 'plugins/Harbor/Assets/css/kit-shell.css'],
+                [...self::GLOBAL_JS, 'plugins/Harbor/Assets/js/kit-panes.js', 'plugins/Harbor/Assets/js/kit-phone.js', 'plugins/Harbor/Assets/js/kit-shell.js'],
                 'Harbor',
             ],
             'task' => [
                 'TaskViewController',
-                [...self::GLOBAL_CSS, 'plugins/Harbor/Assets/css/kit-phone.css'],
-                [...self::GLOBAL_JS, 'plugins/Harbor/Assets/js/kit-phone.js'],
+                [...self::GLOBAL_CSS, 'plugins/Harbor/Assets/css/kit-phone.css', 'plugins/Harbor/Assets/css/kit-shell.css'],
+                [...self::GLOBAL_JS, 'plugins/Harbor/Assets/js/kit-phone.js', 'plugins/Harbor/Assets/js/kit-shell.js'],
             ],
             'board' => [
                 'BoardViewController',
-                [...self::GLOBAL_CSS, 'plugins/Harbor/Assets/css/kit-board.css', 'plugins/Harbor/Assets/css/kit-phone.css'],
-                [...self::GLOBAL_JS, 'plugins/Harbor/Assets/js/kit-board.js', 'plugins/Harbor/Assets/js/kit-phone.js'],
+                [...self::GLOBAL_CSS, 'plugins/Harbor/Assets/css/kit-board.css', 'plugins/Harbor/Assets/css/kit-phone.css', 'plugins/Harbor/Assets/css/kit-shell.css'],
+                [...self::GLOBAL_JS, 'plugins/Harbor/Assets/js/kit-board.js', 'plugins/Harbor/Assets/js/kit-phone.js', 'plugins/Harbor/Assets/js/kit-shell.js'],
             ],
         ];
     }
