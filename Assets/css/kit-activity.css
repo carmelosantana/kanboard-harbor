@@ -5,7 +5,7 @@
   gap: var(--space-2, .5rem);
   margin: 0;
   padding: var(--space-2, .5rem) var(--space-3, .75rem);
-  border-bottom: 1px solid var(--row-line, #e5e7eb);
+  border-radius: var(--radius-md, .375rem);
 }
 
 [data-slot="activity-row"] {

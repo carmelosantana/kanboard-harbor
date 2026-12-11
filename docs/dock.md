@@ -28,7 +28,7 @@ $this->hook->on('kit:actions', fn (): array => [[
 | --- | --- |
 | `id`, `label`, `slot` | Use a unique namespaced id such as `reckoner.open`, a string label and slot `dock`. Harbor uses the label for the accessible name and tooltip. |
 | `icon` | Required nonblank Font Awesome 4 name such as `calculator` for `fa-calculator`. |
-| `route` | Required navigation destination and panel fallback. Use a Kanboard route array or a URL string. |
+| `route` | Required navigation destination and panel fallback. Use a Kanboard route array (`[controller, action, 'plugin' => …]`; core's `[controller, action, [params]]` shape also works) or a URL string. |
 | `panel` | Optional same-origin HTML fragment endpoint. Use a Kanboard route array or an origin-relative path beginning with a single slash. Omit the field for a link-only action. |
 | `order` | Optional integer, default `100`. Harbor sorts by ascending order, then by label without regard to case. |
 | `phone` | Optional boolean, default `true`. Set it to `false` to omit the action from the Quick sheet. |

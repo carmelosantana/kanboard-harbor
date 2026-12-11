@@ -179,11 +179,16 @@ class TokensTest extends TestCase
         $this->assertMatchesRegularExpression('/\.task-summary-container\s*\{[^}]*border-left:\s*3px solid var\(--task-accent,/', $kit);
     }
 
-    public function testActiveSidebarRowUsesTheAccentForeground(): void
+    public function testActiveSidebarRowPairsTheNeutralSurfaceWithForegroundText(): void
     {
+        $kit = $this->kitStylesheet();
         $this->assertMatchesRegularExpression(
-            '/:root \.sidebar > ul li\.active a\s*\{[^}]*color:\s*var\(--accent-foreground,/',
-            $this->kitStylesheet()
+            '/:root \.sidebar > ul li:hover,\s*:root \.sidebar > ul li\.active\s*\{[^}]*background-color:\s*var\(--secondary,/',
+            $kit
+        );
+        $this->assertMatchesRegularExpression(
+            '/:root \.sidebar > ul li:hover a,\s*:root \.sidebar > ul li\.active a\s*\{[^}]*color:\s*var\(--foreground,/',
+            $kit
         );
     }
 

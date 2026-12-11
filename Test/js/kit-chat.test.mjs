@@ -65,7 +65,12 @@ test('Enter submits the composer and Shift+Enter keeps native newline behavior',
     matches: selector => selector === '[data-slot="composer"]',
     requestSubmit: () => { submissions++; },
   };
-  const textarea = { matches: selector => selector === 'textarea', form };
+  const attributes = {};
+  const textarea = {
+    matches: selector => selector === 'textarea',
+    getAttribute: name => attributes[name] ?? null,
+    form,
+  };
 
   function enter(modifiers = {}, target = textarea) {
     const event = Object.assign(new Event('keydown', { cancelable: true }), { key: 'Enter', ...modifiers });
@@ -80,4 +85,14 @@ test('Enter submits the composer and Shift+Enter keeps native newline behavior',
   assert.equal(submissions, 0);
   assert.equal(enter(), true);
   assert.equal(submissions, 1);
+
+  // An open suggestion list keeps Enter for itself: it picks the option.
+  attributes['aria-activedescendant'] = 'mention-2';
+  assert.equal(enter(), false);
+  delete attributes['aria-activedescendant'];
+  attributes['aria-expanded'] = 'true';
+  assert.equal(enter(), false);
+  attributes['aria-expanded'] = 'false';
+  assert.equal(enter(), true);
+  assert.equal(submissions, 2);
 });

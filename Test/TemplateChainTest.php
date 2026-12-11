@@ -216,12 +216,15 @@ class TemplateChainTest extends Base
         $this->assertMatchesRegularExpression('~<html\b[^>]* data-single-keys="' . $mode . '"~', $layout);
 
         $document = new DOMDocument();
-        $document->loadHTML($this->container['template']->render('header/user_dropdown'), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $document->loadHTML(
+            $this->container['template']->render('Harbor:header/user_menu', ['extras' => '']),
+            LIBXML_NOERROR | LIBXML_NOWARNING
+        );
         $xpath = new DOMXPath($document);
-        $group = '//details[@class="harbor-theme-toggle"]/form/div[@role="group" and @aria-label="Keyboard"]';
+        $group = '//form[@data-slot="user-menu-appearance"]/div[@role="group" and @aria-label="Single-key shortcuts"]';
         $this->assertStringContainsString('Single-key shortcuts', $xpath->evaluate("string($group)"));
         foreach (['on' => 'On', 'off' => 'Off'] as $value => $label) {
-            $button = "$group/button[normalize-space()='$label' and @type='submit']";
+            $button = "$group/span[@data-slot='segmented']/button[normalize-space()='$label' and @type='submit']";
             $this->assertMatchesRegularExpression('~(?:^|/)harbor/keys/' . $value . '$~', $xpath->evaluate("string($button/@formaction)"));
             $this->assertSame($value === $mode ? 'true' : 'false', $xpath->evaluate("string($button/@aria-pressed)"));
         }

@@ -9,6 +9,7 @@ use Kanboard\Core\Security\Role;
 use Kanboard\Core\Session\SessionManager;
 use Kanboard\Plugin\Harbor\Assets\ModuleLoader;
 use Kanboard\Plugin\Harbor\Plugin;
+use Kanboard\Plugin\Harbor\Theme\TemplateChain;
 use KanboardTests\units\Base;
 
 class KitHelperTest extends Base
@@ -62,8 +63,8 @@ class KitHelperTest extends Base
             if ($selected === 'compact') {
                 $metadata->save(1, ['harbor_density' => 'compact']);
             }
-            $html = $template->render('header/user_dropdown');
-            $this->assertSame(1, preg_match('~<form method="post" aria-label="Theme">(.*?)</form>~s', $html, $form));
+            $html = $template->render('Harbor:header/user_menu', ['extras' => '']);
+            $this->assertSame(1, preg_match('~<form method="post" data-slot="user-menu-appearance"[^>]*>(.*?)</form>~s', $html, $form));
             $this->assertStringContainsString('name="csrf_token"', $form[1]);
             $this->assertStringContainsString('name="return_to"', $form[1]);
             $this->assertSame(1, preg_match('~<div role="group" aria-label="Density">(.*?)</div>~s', $form[1], $group));
@@ -167,7 +168,7 @@ class KitHelperTest extends Base
         $response = $this->prepareStyleGuideRequest(Role::APP_ADMIN);
         $response->expects($this->once())->method('html')->with($this->callback(function (string $html): bool {
             $this->assertStringContainsString('Style guide', $html);
-            $this->assertMatchesRegularExpression('~<a\b[^>]*\bhref="[^"]*Harbor[^"]*"[^>]*>Style guide</a>~', $html);
+            $this->assertMatchesRegularExpression('~<a\b[^>]*\bhref="[^"]*Harbor[^"]*"[^>]*>Harbor · Style guide</a>~u', $html);
             foreach (['pill', 'callout', 'progress', 'skeleton', 'empty', 'toolbar', 'range'] as $slot) {
                 $this->assertStringContainsString('data-slot="' . $slot . '"', $html);
             }
@@ -631,17 +632,24 @@ class KitHelperTest extends Base
         $this->assertStringNotContainsString('>15m</button>', $subset);
     }
 
-    public function testAppShellStylesTheCoreHeaderAndViewSwitcherWithoutAnOverride(): void
+    public function testAppShellWrapsTheCoreHeaderAndViewSwitcher(): void
     {
         $css = file_get_contents(__DIR__ . '/../Assets/css/kit.css');
-        $this->assertMatchesRegularExpression('~html body > header\s*\{[^}]*border-bottom:~', $css);
-        $this->assertMatchesRegularExpression('~\.project-header\s*\{[^}]*border-bottom:~', $css);
+        // A hairline under the app header; spacing, not a rule, under the project header.
+        $this->assertMatchesRegularExpression('~html body > header\s*\{[^}]*box-shadow:\s*inset 0 -1px var\(--row-line,~', $css);
+        $this->assertSame(1, preg_match('~html \.project-header\s*\{([^}]*)\}~', $css, $projectHeader));
+        $this->assertStringNotContainsString('border-bottom', $projectHeader[1]);
         $this->assertMatchesRegularExpression('~\.views-switcher[^ ,{]*[^{}]*\.views\s*\{[^}]*overflow-x:\s*auto~', $css);
 
         $template = $this->container['template'];
         $core = [$template->getTemplateFile('header'), $template->getTemplateFile('project_header/views')];
         (new Plugin($this->container))->initialize();
-        $this->assertSame($core, [$template->getTemplateFile('header'), $template->getTemplateFile('project_header/views')]);
+        $this->assertStringEndsWith('/Harbor/Template/header/app_header.php', $template->getTemplateFile('header'));
+        $this->assertStringEndsWith('/Harbor/Template/project_header/views.php', $template->getTemplateFile('project_header/views'));
+        $this->assertSame($core, [
+            TemplateChain::previous($template, 'header'),
+            TemplateChain::previous($template, 'project_header/views'),
+        ]);
     }
 
     public function testAppShellTruncatesTheHeaderTitleOnOneLine(): void

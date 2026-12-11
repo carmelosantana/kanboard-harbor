@@ -22,6 +22,7 @@ succeeds **ShadcnTheme**, which it replaces (`"replaces": ["ShadcnTheme"]`).
 | **Navigation** (`nav`) | Collapsible breadcrumbs and a date-range picker with relative presets and a custom calendar. The app shell and deferred skeletons are in kit core. |
 | **Media** (`media`) | Poster and album grids, scrolling strips, media cards, a dark hero, and a pager, styled over a frozen `data-slot` markup contract. Player video and audio fill the stage. |
 | **Actions** | Plugins register actions through the `kit:actions` hook for the [quick actions dock](docs/dock.md) on desktop and the **Quick** tab on phones. Harbor renders its subtask actions as a menu and re-checks permission on its own action routes. |
+| **Apps** | Plugins register apps through the `kit:apps` hook. Each app appears once in the header launcher and in the command palette; the user menu keeps profile and appearance. See the [shell guide](docs/shell.md). |
 | **Subtask status** | Clicking a subtask's checkbox opens a menu: Mark done, Start working, Back to todo. Each choice sets one status, with no cycling. Timers start and stop as in core. The row locks while the request is in flight, and an Undo toast follows. |
 
 ## Requirements
@@ -57,6 +58,7 @@ The optional `states_from` map supplies the state names Harbor evaluates against
 | `activity` | Activity rows and heatmaps. |
 | `float` | Floating stages and controls, and typed confirmation. |
 | `dock` | Quick actions dock, floating panels, and action shortcuts. See the [dock guide](docs/dock.md). |
+| `shell` | App header, launcher, user menu, and project tabs for signed-in users. See the [shell guide](docs/shell.md). |
 | `chat` | Chat threads, message bubbles, tool chips, and the composer. |
 | `charts` | Stat tiles, sparklines, line charts with a readable table, and capacity usage bars. |
 | `ops` | Status badges, data tables, step lists, service tiles, SSE log viewers, and approval countdowns. |

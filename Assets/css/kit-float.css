@@ -161,35 +161,76 @@ body:has([data-popup-preset="dialog"][data-ending-style]):not(:has([data-popup-p
   gap: var(--space-1, .25rem);
   width: max-content;
   max-width: calc(100% - 2rem);
-  padding: var(--space-1, .25rem);
+  padding: 3px;
   border: 1px solid var(--border, #ddd);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--card, #fff) 88%, transparent);
-  backdrop-filter: blur(8px);
-  box-shadow: var(--shadow-sm, 0 1px 3px #0003);
+  background: color-mix(in srgb, var(--popover, #fff) 86%, transparent);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: var(--shadow-md, 0 4px 12px #0002);
 }
 
-[data-slot="dock"]:hover {
-  box-shadow: var(--shadow-lg, 0 8px 24px #0005);
+/* Collapsed: a small handle that stays out of the way until wanted. */
+[data-slot="dock"][data-collapsed] {
+  bottom: var(--space-2, .5rem);
+  padding: 0;
+  opacity: .7;
+  box-shadow: none;
+}
+
+[data-slot="dock"][data-collapsed]:is(:hover, :focus-within) {
+  opacity: 1;
+}
+
+[data-slot="dock"][data-collapsed] > [data-dock-collapse] {
+  width: 2.25rem;
+  height: 1.25rem;
+}
+
+/* Leave room at the end of the page so the last row is never under the dock. */
+@media (min-width: 641px) {
+  body:has(> [data-slot="dock"]:not([data-collapsed])),
+  body:has(> * > [data-slot="dock"]:not([data-collapsed])) {
+    /* Published so a full-height screen (a chat, a canvas) can stop above the dock. */
+    --dock-clearance: calc(var(--space-4, 1rem) + 3rem);
+    padding-bottom: var(--dock-clearance, 4rem);
+  }
 }
 
 [data-slot="dock"] > :is([data-dock-action], [data-dock-collapse]) {
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: var(--control-height, 2.25rem);
-  height: var(--control-height, 2.25rem);
+  width: 2rem;
+  height: 2rem;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--foreground, #333);
+  box-shadow: none;
+  color: var(--muted-foreground, #555);
+  font-size: .875rem;
   text-decoration: none;
   cursor: pointer;
+  transition: background-color var(--motion-fast, 120ms) ease, color var(--motion-fast, 120ms) ease;
+}
+
+[data-slot="dock"] > * > .fa {
+  padding: 0;
+}
+
+[data-slot="dock"] > [data-dock-collapse] {
+  width: 1.5rem;
+  font-size: .625rem;
+}
+
+[data-slot="dock"] > [data-dock-action][aria-expanded="true"] {
+  background: var(--secondary, #eee);
+  color: var(--foreground, #333);
 }
 
 [data-slot="dock"] > :is([data-dock-action], [data-dock-collapse]):is(:hover, :focus-visible) {
   background: var(--secondary, #eee);
+  color: var(--foreground, #333);
 }
 
 [data-slot="dock"] > :focus-visible {
@@ -204,12 +245,20 @@ body:has([data-popup-preset="dialog"][data-ending-style]):not(:has([data-popup-p
   left: 50%;
   transform: translateX(-50%);
   padding: var(--space-1, .25rem) var(--space-2, .5rem);
-  border-radius: var(--radius-sm, .25rem);
+  border: 1px solid var(--border, #ddd);
+  border-radius: var(--radius-md, .375rem);
   background: var(--popover, #fff);
+  box-shadow: var(--shadow-sm, 0 1px 3px #0002);
   color: var(--popover-foreground, #333);
   font-size: .75rem;
+  font-weight: 500;
+  line-height: 1.4;
   white-space: nowrap;
   pointer-events: none;
+}
+
+[data-slot="dock"] > [data-dock-action][data-key]:is(:hover, :focus-visible)::after {
+  content: attr(aria-label) "  ·  " attr(data-key);
 }
 
 [data-slot="dock"][data-collapsed] [data-dock-action],

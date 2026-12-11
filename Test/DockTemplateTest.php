@@ -84,6 +84,28 @@ class DockTemplateTest extends Base
         );
     }
 
+    public function testRendersCoreStyleRouteWithAParamsArray(): void
+    {
+        // The shape core's href($controller, $action, $params) takes. It once became "2[plugin]=…".
+        $this->initializeDock(
+            panelRoute: ['FixtureController', 'page', ['plugin' => 'DockFixture']],
+            panel: ['FixtureController', 'panel', ['plugin' => 'DockFixture', 'project_id' => 42]]
+        );
+
+        $document = new DOMDocument();
+        $document->loadHTML($this->renderDock(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new DOMXPath($document);
+        $link = $xpath->query(self::DOCK . '//a[@data-dock-action="fixture.panel"]')->item(0);
+        $url = $this->container['helper']->url;
+        $this->assertInstanceOf(DOMElement::class, $link);
+        $this->assertSame($url->to('FixtureController', 'page', ['plugin' => 'DockFixture']), $link->getAttribute('href'));
+        $this->assertSame(
+            $url->to('FixtureController', 'panel', ['plugin' => 'DockFixture', 'project_id' => 42]),
+            $link->getAttribute('data-panel')
+        );
+        $this->assertStringNotContainsString('%5B', $link->getAttribute('href'));
+    }
+
     /** @dataProvider unavailableStates */
     public function testRendersNothingWithoutActionsOrSession(bool $signedIn, bool $registerActions, bool $allowed): void
     {
