@@ -92,4 +92,4 @@ list for everyone else. Switchboard uses it to offer each page as a **Settings**
 
 The launcher, the user menu and **More** are native `popover` elements placed by `kit-shell.js`; they open
 without it. In the launcher, typing filters, the arrow keys move between tiles and Enter opens the first
-match. The `shell` module loads for signed-in users and is limited to 5 KB gzipped.
+match. The `shell` module loads for signed-in users and is limited to 6 KB gzipped.
