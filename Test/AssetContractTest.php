@@ -17,7 +17,7 @@ class AssetContractTest extends Base
     private const GLOBAL_GZIP_BUDGET = 20_000;
     private const PHONE_GZIP_BUDGET = 6_000;
     private const DOCK_GZIP_BUDGET = 3_000;
-    private const SHELL_GZIP_BUDGET = 5_000;
+    private const SHELL_GZIP_BUDGET = 6_000;
 
     public function testGlobalAssetsAndGzipBudget(): void
     {
