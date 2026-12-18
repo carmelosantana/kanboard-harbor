@@ -115,6 +115,31 @@ class ShellTest extends Base
         $this->assertSame('App', $fixtures[0]['label']);
     }
 
+    public function testAnAppWithoutAUrlIsSkippedAndLoggedInsteadOfFailingThePage(): void
+    {
+        // Seen once on a fresh stack: a core app came back without a URL and every page returned 500.
+        $this->signIn();
+        $this->container['helper']->register('url', HarborNullingUrlHelper::class);
+        $logged = [];
+        $this->container['logger'] = new class ($logged) extends \Psr\Log\AbstractLogger {
+            public function __construct(private array &$logged) {}
+            public function log($level, $message, array $context = []): void { $this->logged[] = [$level, (string) $message, $context]; }
+        };
+        $items = MenuItems::parse(self::MENU);
+        $items[] = ['url' => null] + $items[1];
+
+        $apps = (new AppRegistry($this->container))->forUser($this->container['userSession']->getAll(), $items);
+
+        $this->assertSame(['harbor.users', 'harbor.groups', 'harbor.settings'], array_column($apps['admin'], 'id'));
+        $this->assertContains('menu.street-deal', array_column($apps['user'], 'id'));
+        foreach (array_merge($apps['user'], $apps['admin']) as $app) {
+            $this->assertIsString($app['url']);
+            $this->assertNotSame('', $app['url']);
+        }
+        $skipped = array_column(array_column(array_filter($logged, static fn (array $l): bool => $l[0] === 'warning'), 2), 'id');
+        $this->assertContains('harbor.plugins', $skipped);
+    }
+
     public function testMembersGetNoAdminApps(): void
     {
         $userId = $this->container['userModel']->create(['username' => 'member', 'password' => 'member-pass', 'role' => 'app-user']);
@@ -271,5 +296,14 @@ class ShellTest extends Base
     private function signIn(): void
     {
         $this->container['userSession']->initialize($this->container['userModel']->getById(1));
+    }
+}
+
+/** A url helper that resolves no URL for the Plugins page, as one fresh stack once did for a core app. */
+class HarborNullingUrlHelper extends \Kanboard\Helper\UrlHelper
+{
+    public function href($controller, $action, array $params = array(), $csrf = false, $anchor = '', $absolute = false)
+    {
+        return $controller === 'PluginController' ? null : parent::href($controller, $action, $params, $csrf, $anchor, $absolute);
     }
 }
