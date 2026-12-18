@@ -89,6 +89,18 @@ class SettingsCssTest extends TestCase
         $this->assertDeclaration($index, 'overflow-x', 'auto\s*;', $phone[1]);
     }
 
+    public function testPhoneRecordListStacksActionsUnderTheDetails(): void
+    {
+        // At 390px the auto-width actions column squeezed the details until words broke letter by letter.
+        $this->assertSame(1, preg_match('~@media\s*\(max-width:\s*760px\)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}~', $this->css, $phone));
+        $record = '[data-slot="record-list"] > [data-part="record"]';
+        $this->assertDeclaration($record, 'grid-template-columns', 'minmax\(0,\s*1fr\)\s*;', $phone[1]);
+        $actions = '[data-slot="record-list"] [data-part="actions"]';
+        $this->assertDeclaration($actions, 'grid-column', '1\s*;', $phone[1]);
+        $this->assertDeclaration($actions, 'grid-row', 'auto\s*;', $phone[1]);
+        $this->assertDeclaration($actions, 'flex-wrap', 'wrap\s*;');
+    }
+
     public function testCheckedSwitchUsesAMovingThumb(): void
     {
         $selector = ':root input[type="checkbox"][data-slot="switch"]:checked::after';

@@ -400,7 +400,7 @@
 
 [data-slot="record-list"] [data-part="title"] { font-weight: 500; display: flex; gap: var(--space-2, .5rem); align-items: center; flex-wrap: wrap; }
 [data-slot="record-list"] [data-part="meta"] { grid-column: 1; font-size: .8125rem; color: var(--muted-foreground, #555); font-family: var(--font-mono, monospace); }
-[data-slot="record-list"] [data-part="actions"] { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: var(--space-1, .25rem); }
+[data-slot="record-list"] [data-part="actions"] { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; gap: var(--space-1, .25rem); }
 
 [data-slot="record-list"] > [data-part="editor"] {
   padding: var(--space-4, 1rem);
@@ -629,6 +629,10 @@
 
   [data-layout="indexed"] > [data-slot="settings-index"] hr { display: none; }
   [data-slot="settings-index"] a { white-space: nowrap; }
+
+  /* A record's actions go under its details, which keep the full width instead of breaking mid-word. */
+  [data-slot="record-list"] > [data-part="record"] { grid-template-columns: minmax(0, 1fr); }
+  [data-slot="record-list"] [data-part="actions"] { grid-column: 1; grid-row: auto; }
 }
 
 /* Parts with their own display still honor the hidden attribute. */
