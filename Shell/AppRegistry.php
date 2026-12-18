@@ -30,6 +30,11 @@ class AppRegistry extends Base
         $apps = [];
         $seen = [];
         $add = function (array $app) use (&$apps, &$seen): void {
+            // One entry without a usable URL must never take the whole shell, and so every page, down with it.
+            if (!is_string($app['url'] ?? null) || trim($app['url']) === '') {
+                $this->logger->warning('Harbor skipped an app without a URL.', ['id' => $app['id'] ?? null]);
+                return;
+            }
             $key = self::urlKey($app['url']);
             if (isset($apps[$app['id']]) || isset($seen[$key])) {
                 return;
@@ -216,7 +221,9 @@ class AppRegistry extends Base
         }
 
         // Core's href() escapes query separators. Templates escape the whole attribute.
-        return str_replace('&amp;', '&', $this->helper->url->href($controller, $action, $params));
+        $href = $this->helper->url->href($controller, $action, $params);
+
+        return is_string($href) ? str_replace('&amp;', '&', $href) : null;
     }
 
     private static function urlKey(string $url): string
