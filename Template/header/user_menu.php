@@ -1,5 +1,6 @@
 <?php
 
+use Kanboard\Plugin\Harbor\Shell\UserMenuRows;
 use Kanboard\Plugin\Harbor\Theme\ThemeResolver;
 
 $harborUserId = $this->user->getId();
@@ -8,10 +9,13 @@ $harborTheme = $this->user->getTheme();
 $harborDensity = ThemeResolver::isCompact($this->model->userMetadataModel, $harborUserId) ? 'compact' : 'comfortable';
 $harborKeys = ThemeResolver::singleKeysOn($this->model->userMetadataModel, $harborUserId) ? 'on' : 'off';
 $harborGroups = [
-    [t('Theme'), 'ThemeController', $harborTheme, ['light' => t('Light'), 'dark' => t('Dark'), 'auto' => t('Auto')]],
-    [t('Density'), 'DensityController', $harborDensity, ['comfortable' => t('Comfortable'), 'compact' => t('Compact')]],
-    [t('Single-key shortcuts'), 'KeysController', $harborKeys, ['on' => t('On'), 'off' => t('Off')]],
+    [t('Theme'), 'Harbor', 'ThemeController', 'set', $harborTheme, ['light' => t('Light'), 'dark' => t('Dark'), 'auto' => t('Auto')]],
+    [t('Density'), 'Harbor', 'DensityController', 'set', $harborDensity, ['comfortable' => t('Comfortable'), 'compact' => t('Compact')]],
+    [t('Single-key shortcuts'), 'Harbor', 'KeysController', 'set', $harborKeys, ['on' => t('On'), 'off' => t('Off')]],
 ];
+foreach (UserMenuRows::fromHook($this->app->hook, $this->app->logger)->all() as $harborRow) {
+    $harborGroups[] = [$harborRow['label'], $harborRow['plugin'], $harborRow['controller'], $harborRow['action'], $harborRow['current'], $harborRow['options']];
+}
 ?>
 <button type="button" data-slot="user-menu-trigger" popovertarget="harbor-user-menu"
         aria-label="<?= $this->text->e(t('Account: %s', $harborName)) ?>" title="<?= $this->text->e($harborName) ?>">
@@ -29,14 +33,14 @@ $harborGroups = [
     <form method="post" data-slot="user-menu-appearance" aria-label="<?= $this->text->e(t('Appearance')) ?>">
         <?= $this->form->csrf() ?>
         <?= $this->form->hidden('return_to', ['return_to' => $_SERVER['REQUEST_URI'] ?? '']) ?>
-        <?php foreach ($harborGroups as [$harborLabel, $harborController, $harborCurrent, $harborOptions]): ?>
+        <?php foreach ($harborGroups as [$harborLabel, $harborPlugin, $harborController, $harborAction, $harborCurrent, $harborOptions]): ?>
             <div role="group" aria-label="<?= $this->text->e($harborLabel) ?>">
                 <span><?= $this->text->e($harborLabel) ?></span>
                 <span data-slot="segmented">
                     <?php foreach ($harborOptions as $harborMode => $harborOption): ?>
                         <button type="submit"
-                                formaction="<?= $this->url->href($harborController, 'set', ['plugin' => 'Harbor', 'mode' => $harborMode]) ?>"
-                                aria-pressed="<?= $harborCurrent === $harborMode ? 'true' : 'false' ?>">
+                                formaction="<?= $this->url->href($harborController, $harborAction, ['plugin' => $harborPlugin, 'mode' => (string) $harborMode]) ?>"
+                                aria-pressed="<?= $harborCurrent === (string) $harborMode ? 'true' : 'false' ?>">
                             <?= $this->text->e($harborOption) ?>
                         </button>
                     <?php endforeach ?>

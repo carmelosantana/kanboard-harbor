@@ -68,6 +68,30 @@ registered descriptor beats an adopted link. Give an adopted link an icon with `
 Both render inside `.menus-container`. Keep a status item to one 32 px icon button; show a count as a corner pill
 and put the words in `aria-label` and `title`.
 
+## User menu rows
+
+A plugin can add a segmented row to the user menu, under Theme, Density and Single-key shortcuts. Register a
+no-argument listener for `harbor:user-menu:rows` (`Plugin::USER_MENU_ROWS_HOOK`) that returns one row, a list
+of rows or `null`:
+
+```php
+$this->hook->on('harbor:user-menu:rows', fn (): array => [
+    'label' => t('Privacy'),
+    'plugin' => 'Veil',
+    'controller' => 'VeilController',
+    'action' => 'toggle',
+    'current' => $on ? 'on' : 'off',
+    'options' => ['on' => t('On'), 'off' => t('Off')],
+]);
+```
+
+Each option is a submit button in the menu's form. It posts `csrf_token` and `return_to` (the current page) to
+`controller`/`action` with `plugin` and `mode` in the URL, so the action calls `checkCSRFForm()`, saves the
+mode for the session user and redirects to an origin-relative `return_to`. The option whose key equals
+`current` is pressed. Harbor skips, and logs, a row whose names are not plain identifiers, whose modes are not
+lowercase slugs, or that has no options or more than four. To fall back on an older Harbor, check
+`defined('Kanboard\Plugin\Harbor\Plugin::USER_MENU_ROWS_HOOK')`.
+
 ## Project tabs
 
 Harbor renders `template:project-header:view-switcher` itself. Overview, Board and List come first; every other

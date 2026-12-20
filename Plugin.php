@@ -33,6 +33,8 @@ use WeakMap;
  */
 class Plugin extends Base
 {
+    /** Listeners add segmented rows to the user menu; see docs/shell.md#user-menu-rows. */
+    public const USER_MENU_ROWS_HOOK = 'harbor:user-menu:rows';
     public const TOKENS_STYLESHEET = 'plugins/Harbor/Assets/css/tokens.css';
 
     private const LEGACY_THEME_KEY = 'shadcn_theme_mode';
@@ -422,7 +424,7 @@ class Plugin extends Base
      */
     public function getPluginVersion(): string
     {
-        return '2.8.2';
+        return '2.9.0';
     }
 
     /**
