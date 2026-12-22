@@ -18,6 +18,7 @@ succeeds **ShadcnTheme**, which it replaces (`"replaces": ["ShadcnTheme"]`).
 | **Floating surfaces** (`float`) | Dark stages, floating cards and controls, and typed-confirm dialogs. |
 | **Chat** (`chat`) | Chat threads, message bubbles, tool chips, and a composer. |
 | **Charts** (`charts`) | Stat tiles, sparklines, line charts with a shared scale and a readable table, and capacity usage bars. |
+| **Dashboards** (`dash`) | A page of figures: numbers in a row, a trend chart with a comparison, marks, gaps and a table, badges, shares and small lines. |
 | **Operations** (`ops`) | Status badges with icons and words, data tables, job step lists, service tiles, SSE log viewers, and approval countdowns. |
 | **Navigation** (`nav`) | Collapsible breadcrumbs and a date-range picker with relative presets and a custom calendar. The app shell and deferred skeletons are in kit core. |
 | **Media** (`media`) | Poster and album grids, scrolling strips, media cards, a dark hero, and a pager, styled over a frozen `data-slot` markup contract. Player video and audio fill the stage. |
@@ -61,6 +62,7 @@ The optional `states_from` map supplies the state names Harbor evaluates against
 | `shell` | App header, launcher, user menu, and project tabs for signed-in users. See the [shell guide](docs/shell.md). |
 | `chat` | Chat threads, message bubbles, tool chips, and the composer. |
 | `charts` | Stat tiles, sparklines, line charts with a readable table, and capacity usage bars. |
+| `dash` | Figures in a row, a server-drawn trend chart with comparison, marks and gaps, badges, shares, and dashboard layout. See the [dash kit guide](docs/dash-kit.md). |
 | `ops` | Status badges, data tables, step lists, service tiles, SSE log viewers, and approval countdowns. |
 | `nav` | Collapsible breadcrumbs and date-range pickers. |
 | `media` | Media grids and strips, media cards, the hero, and the pager (CSS only; write the contract markup yourself). |

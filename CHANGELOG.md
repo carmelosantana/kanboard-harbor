@@ -5,6 +5,12 @@ All notable changes to Harbor (formerly ShadcnTheme) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.10.0 — 2026-12-22
+
+### Added
+
+- Dash kit (`dash`): the look of Footfall's dashboard for any plugin. It has figures in a row, badges, shares, small lines and a trend chart with a comparison, numbered marks and hatched stretches. The chart is drawn on the server, always comes with its figures as a table, and shows a gap where nothing was measured. See `docs/dash-kit.md`.
+
 ## 2.9.0 — 2026-12-20
 
 ### Added

@@ -8,6 +8,7 @@ use Kanboard\Model\UserModel;
 use Kanboard\Plugin\Harbor\Action\ActionRegistry;
 use Kanboard\Plugin\Harbor\Assets\ModuleLoader;
 use Kanboard\Plugin\Harbor\Controller\SubtaskStatusController;
+use Kanboard\Plugin\Harbor\Helper\DashHelper;
 use Kanboard\Plugin\Harbor\Helper\HarborHelper;
 use Kanboard\Plugin\Harbor\Helper\KitHelper;
 use Kanboard\Plugin\Harbor\Phone\LastProject;
@@ -58,6 +59,7 @@ class Plugin extends Base
         $this->container['harborShell'] = static fn ($container) => new Shell($container);
         $this->helper->register('harbor', HarborHelper::class);
         $this->helper->register('kit', KitHelper::class);
+        $this->helper->register('dash', DashHelper::class);
         $this->hook->on('kit:actions', $this->subtaskActions(...));
         $this->hook->on('kit:modules', static fn (string $controller, ?string $plugin): array =>
             $controller === 'BoardViewController' && $plugin === null ? ['board'] : []
@@ -65,7 +67,7 @@ class Plugin extends Base
         $this->hook->on('kit:modules', static fn (string $controller, ?string $plugin): array => match ([$controller, $plugin]) {
             ['ConfigController', null], ['HarborAppearanceController', 'Harbor'] => ['settings'],
             ['HarborInboxController', 'Harbor'] => ['panes'],
-            ['HarborStyleGuideController', 'Harbor'] => ['board', 'activity', 'float', 'chat', 'charts', 'ops', 'nav', 'media', 'panes', 'settings'],
+            ['HarborStyleGuideController', 'Harbor'] => ['board', 'activity', 'float', 'chat', 'charts', 'dash', 'ops', 'nav', 'media', 'panes', 'settings'],
             default => [],
         });
         $this->hook->on('kit:modules', fn (string $controller): array =>
@@ -424,7 +426,7 @@ class Plugin extends Base
      */
     public function getPluginVersion(): string
     {
-        return '2.9.0';
+        return '2.10.0';
     }
 
     /**
