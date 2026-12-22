@@ -12,7 +12,7 @@ $this->hook->on('kit:modules', static fn (string $controller, ?string $plugin): 
 );
 ```
 
-`Dash\Scale` and `$this->dash` don't exist in Harbor before the version that added them. Require that version, or check
+`Dash\Scale` and `$this->dash` arrived in Harbor 2.10.0. Require that version, or check
 `class_exists(\Kanboard\Plugin\Harbor\Helper\DashHelper::class)` and show a plain table instead.
 
 ## Helpers
