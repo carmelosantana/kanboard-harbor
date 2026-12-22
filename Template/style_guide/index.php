@@ -7,6 +7,7 @@
 <?= $this->render('Harbor:style_guide/chat', ['action' => $this->url->to('HarborStyleGuideController', 'show', $route, 'style-guide-chat')]) ?>
 <?= $this->render('Harbor:style_guide/panes', compact('mailItems', 'chatItems')) ?>
 <?= $this->render('Harbor:style_guide/charts') ?>
+<?= $this->render('Harbor:style_guide/dash') ?>
 <?= $this->render('Harbor:style_guide/operations', [
     'action' => $this->url->to('HarborStyleGuideController', 'show', $route, 'style-guide-confirm'),
     'sampleLog' => $this->url->to('HarborStyleGuideController', 'show', $route + ['sample' => 'log']),

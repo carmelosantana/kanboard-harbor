@@ -12,7 +12,7 @@ use Symfony\Contracts\EventDispatcher\Event;
 
 class StyleGuideTest extends Base
 {
-    private const MODULES = ['board', 'activity', 'float', 'chat', 'charts', 'ops', 'nav', 'media', 'panes', 'settings', 'phone', 'shell'];
+    private const MODULES = ['board', 'activity', 'float', 'chat', 'charts', 'dash', 'ops', 'nav', 'media', 'panes', 'settings', 'phone', 'shell'];
 
     public function testStyleGuideRequestsEveryModuleThroughTheHook(): void
     {
@@ -26,7 +26,7 @@ class StyleGuideTest extends Base
 
         $this->container['dispatcher']->dispatch(new Event(), 'app.bootstrap');
         $hook = $this->container['hook'];
-        foreach (['css' => self::MODULES, 'js' => ['float', 'chat', 'charts', 'ops', 'nav', 'panes', 'settings', 'phone']] as $type => $expected) {
+        foreach (['css' => self::MODULES, 'js' => ['float', 'chat', 'charts', 'dash', 'ops', 'nav', 'panes', 'settings', 'phone']] as $type => $expected) {
             $paths = array_column($hook->getListeners('template:layout:' . $type), 'template');
             foreach ($expected as $module) {
                 $path = "plugins/Harbor/Assets/$type/kit-$module.$type";
@@ -56,6 +56,11 @@ class StyleGuideTest extends Base
                 'source-item', 'item-list', 'item-row', 'list-columns', 'status-bar', 'view-menu',
             ] as $slot) {
                 $this->assertGreaterThan(0, $xpath->query("//section//*[@data-slot='$slot']")->length, $slot);
+            }
+            foreach (['kd-kpi', 'kd-d', 'kd-spark', 'kd-share', 'kd-plot', 'kd-flag', 'kd-band', 'kd-alt'] as $class) {
+                $this->assertGreaterThan(0, $xpath->query(
+                    "//section//*[contains(concat(' ', @class, ' '), ' kd ')]//*[contains(concat(' ', @class, ' '), ' $class ')]"
+                )->length, $class);
             }
             $preview = $xpath->query("//section[@id='style-guide-phone']/iframe/@srcdoc")->item(0);
             $this->assertNotNull($preview, 'tab-bar phone preview');
