@@ -113,6 +113,41 @@ class DashKitTest extends Base
         $this->assertStringContainsString('Per day, UTC', $xpath->evaluate('string(//figcaption)'));
     }
 
+    public function testStepsHoldAValueUntilItChangesAndBreakOnGaps(): void
+    {
+        $this->assertSame('M0,50H25H50V25H75', Scale::steps([1, 1, 1.5, 1.5, null], 100, 100, 2));
+        $this->assertSame('M0,50h0M50,0H75H100', Scale::steps([1, null, 2, 2, 2], 100, 100, 2));
+        $this->assertSame('M0,50L100,50', Scale::steps([1], 100, 100, 2));
+        $this->assertSame('', Scale::steps([null, null], 100, 100, 2));
+    }
+
+    public function testAFittedAxisLeavesRoomAndNeverPassesZero(): void
+    {
+        $this->assertSame(['min' => 300, 'max' => 425, 'ticks' => [300, 325, 350, 375, 400, 425]], Scale::ticksRange(319, 400));
+        $this->assertSame(0, Scale::ticksRange(1, 1)['min']);
+        $flat = Scale::ticksRange(8999, 8999);
+        $this->assertTrue($flat['min'] < 8999 && $flat['max'] > 8999);
+    }
+
+    public function testAPriceChartStepsFitsItsAxisAndDrawsATarget(): void
+    {
+        $html = $this->dash()->chart(['name' => 'Price', 'labels' => ['Mon', 'Tue', 'Wed'], 'values' => [400, 400, 319], 'shape' => 'steps', 'scale' => 'fit',
+            'lines' => [['value' => 330, 'text' => 'My <target>']], 'format' => static fn (int|float $v): string => '$' . $v]);
+
+        $this->assertMatchesRegularExpression('/class="kd-cur" d="M0,[\d.]+H500H1000V[\d.]+"/', $html);
+        $this->assertStringContainsString('class="kd-goal"', $html);
+        $this->assertStringContainsString('My &lt;target&gt;', $html);
+        $this->assertStringContainsString('The axis starts at $300', $html);
+        $this->assertStringNotContainsString('kd-area', $html, 'the height of an area means nothing when the axis does not start at zero');
+        $this->assertStringContainsString('<td>$319</td>', $html);
+    }
+
+    public function testASmallLineCanFitAndStep(): void
+    {
+        $this->assertStringContainsString('d="M0,18H50V2H100"', $this->dash()->spark([5, 6, 6], ['shape' => 'steps', 'scale' => 'fit']));
+        $this->assertStringContainsString('d="M0,10H100"', $this->dash()->spark([5, 5], ['shape' => 'steps', 'scale' => 'fit']));
+    }
+
     /** @dataProvider emptySeries */
     public function testChartWithNothingToDrawSaysSo(array $labels, array $values): void
     {
@@ -196,7 +231,7 @@ class DashKitTest extends Base
         $this->assertSame([], array_values(array_unique($bare[1])), 'tokens without a fallback');
         $this->assertDoesNotMatchRegularExpression('/ff-|footfall/i', $css);
         preg_match_all('/[.]([a-z][a-z0-9-]*)/i', preg_replace('/\{[^{}]*\}/', '{}', $css), $classes);
-        $states = ['good', 'bad', 'ok', 'poor', 'old', 'part', 'end', 'on', 'ev'];
+        $states = ['good', 'bad', 'ok', 'poor', 'old', 'part', 'goal', 'end', 'on', 'ev'];
         $this->assertSame([], array_values(array_filter(array_unique($classes[1]),
             static fn (string $c): bool => $c !== 'kd' && !str_starts_with($c, 'kd-') && !in_array($c, $states, true) && !is_numeric($c))));
     }

@@ -187,6 +187,7 @@
 .kd-ln { width: 18px; height: 0; border-top: 2px solid var(--chart-1, #3987e5); }
 .kd-ln.old { border-top: 2px dashed var(--kd-dim, currentColor); }
 .kd-ln.part { border-top-style: dotted; }
+.kd-ln.goal { border-top: 2px dashed var(--chart-2, #c2410c); }
 .kd-plot { position: relative; height: 250px; margin-top: 6px; touch-action: pan-y; cursor: crosshair; }
 .kd-canvas { position: absolute; inset: 14px 6px 26px var(--gutter, 42px); }
 .kd-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -195,6 +196,7 @@
 .kd-canvas .kd-area { fill: color-mix(in oklab, var(--chart-1, #3987e5) 13%, transparent); }
 .kd-cur { stroke: var(--chart-1, #3987e5); stroke-width: 2.25; }
 .kd-cur.part { stroke-dasharray: 1 5; }
+.kd-goal { stroke: var(--chart-2, #c2410c); stroke-width: 1.5; stroke-dasharray: 7 5; }
 .kd-old { stroke: var(--kd-dim, currentColor); stroke-width: 1.5; stroke-dasharray: 5 4; opacity: .75; }
 .kd-y span, .kd-xs span { position: absolute; font-size: 11px; color: var(--kd-dim, currentColor); white-space: nowrap; }
 .kd-y span { right: calc(100% + 8px); transform: translateY(50%); }
