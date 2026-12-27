@@ -13,7 +13,8 @@ $this->hook->on('kit:modules', static fn (string $controller, ?string $plugin): 
 ```
 
 `Dash\Scale` and `$this->dash` arrived in Harbor 2.10.0. Require that version, or check
-`class_exists(\Kanboard\Plugin\Harbor\Helper\DashHelper::class)` and show a plain table instead.
+`class_exists(\Kanboard\Plugin\Harbor\Helper\DashHelper::class)` and show a plain table instead. `shape`, `scale` and `lines` need
+Harbor 2.11.0.
 
 ## Helpers
 
@@ -25,7 +26,7 @@ the result of `t()` with user content in it.
 | `badge($text, $tone)` | A small label. `$tone` is `good`, `bad` or empty. The words carry the meaning. |
 | `change($now, $before, $lowerIsBetter)` | The change as a percentage, or nothing if either figure is unknown. |
 | `kpi($label, $value, $note, $url, $current)` | One figure for a `.kd-kpis` row. With a URL it is a link. |
-| `spark($values)` | A small trend line without axes, for `.kd-site` rows. Always print the figure beside it. |
+| `spark($values, $options)` | A small trend line without axes, for `.kd-site` rows. Always print the figure beside it. Options are `shape` and `scale`, as in the chart. |
 | `share($parts, $label)` | One bar split by share, read out in full to screen readers. |
 | `chart($chart)` | The trend chart below. |
 
@@ -38,6 +39,9 @@ the result of `t()` with user content in it.
 | `partial` | Names a last point that is still filling. It is drawn dotted and gets no change figure. |
 | `marks` | `['at' => 4, 'text' => 'Deployed 2.4.0']`, numbered on the chart and listed below it. |
 | `bands` | `['from' => 2, 'to' => 3, 'text' => 'Checker stopped']`, a hatched stretch, also listed below. |
+| `shape` | `'steps'` for a value that holds until it changes, such as a price. The default is a line from point to point. |
+| `scale` | `'fit'` starts the axis near the lowest value and says so in the legend. No area is drawn then. Keep the default, zero, for counts. |
+| `lines` | `[['value' => 330, 'text' => 'My target · $330']]`, drawn across the chart and named in the legend. |
 | `format`, `axis` | Functions that turn a number into text for the table and for the axis. |
 | `caption`, `labelHeading`, `empty` | A note beside the legend, the first column's heading, and the text when there is no data. |
 

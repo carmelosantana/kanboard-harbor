@@ -26,6 +26,44 @@ final class Scale
         return ['max' => end($ticks), 'ticks' => $ticks];
     }
 
+    /** Round axis steps around a range that does not start at zero, with room above and below. @return array{min: int|float, max: int|float, ticks: list<int|float>} */
+    public static function ticksRange(int|float $low, int|float $high, int $count = 5): array
+    {
+        $room = max(($high - $low) * 0.12, abs($high) * 0.035, 1);
+        $raw = ($high - $low + 2 * $room) / $count;
+        $mag = 10 ** floor(log10($raw));
+        $n = $raw / $mag;
+        $step = max(1, ($n <= 1 ? 1 : ($n <= 2 ? 2 : ($n <= 2.5 ? 2.5 : ($n <= 5 ? 5 : 10)))) * $mag);
+        $from = floor(($low - $room) / $step) * $step;
+        $from = $low >= 0 ? max(0, $from) : $from;
+        $ticks = [];
+        for ($v = $from; $v < $high + $room + $step; $v += $step) {
+            $ticks[] = self::whole(round($v, 6));
+        }
+
+        return ['min' => $ticks[0], 'max' => end($ticks), 'ticks' => $ticks];
+    }
+
+    /** Like line(), for a value that holds until it changes, such as a price. @param list<int|float|null> $values */
+    public static function steps(array $values, int $w, int $h, int|float $max, int $from = 0, ?int $to = null): string
+    {
+        if (count($values) === 1) {
+            return self::line($values, $w, $h, $max);
+        }
+        $path = '';
+        foreach (self::stretches($values, $w, $h, $max, $from, $to) as $points) {
+            [$x, $y] = explode(',', $points[0]);
+            $path .= 'M' . $x . ',' . $y . (count($points) === 1 ? 'h0' : '');
+            foreach (array_slice($points, 1) as $point) {
+                [$nx, $ny] = explode(',', $point);
+                $path .= 'H' . $nx . ($ny === $y ? '' : 'V' . $ny);
+                $y = $ny;
+            }
+        }
+
+        return $path;
+    }
+
     /**
      * SVG path for values[from..to]. x spans the whole series, so parts drawn apart still line up. Null breaks the line.
      *

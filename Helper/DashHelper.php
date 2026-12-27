@@ -37,13 +37,23 @@ class DashHelper extends Base
         return '<div class="kd-kpi">' . $tag[0] . $body . $tag[1] . '</div>';
     }
 
-    /** @param list<int|float|null> $values */
-    public function spark(array $values): string
+    /**
+     * @param list<int|float|null> $values
+     * @param array{shape?: 'line'|'steps', scale?: 'zero'|'fit'} $options 'steps' for a value that holds until it changes; 'fit' to show small changes of a large value
+     */
+    public function spark(array $values, array $options = []): string
     {
         $values = array_values($values);
+        $known = array_filter($values, is_numeric(...));
+        if ($known !== [] && ($options['scale'] ?? 'zero') === 'fit') {
+            [$low, $high] = [min($known), max($known)];
+            // A value that never changed is a line through the middle.
+            $values = array_map(static fn (int|float|null $v): ?float => $v === null ? null : ($high == $low ? 0.5 : 0.1 + 0.8 * ($v - $low) / ($high - $low)), $values);
+        }
+        $draw = ($options['shape'] ?? 'line') === 'steps' ? Scale::steps(...) : Scale::line(...);
 
         return '<svg class="kd-spark" viewBox="0 0 100 24" preserveAspectRatio="none"' . self::HIDDEN . '><path d="'
-            . Scale::line($values, 100, 20, max([1, ...array_filter($values, is_numeric(...))])) . '" transform="translate(0 2)"/></svg>';
+            . $draw($values, 100, 20, max([1, ...array_filter($values, is_numeric(...))])) . '" transform="translate(0 2)"/></svg>';
     }
 
     /** A bar split by share, named in full for screen readers. @param list<array{label: string, value: int|float}> $parts */
@@ -83,8 +93,13 @@ class DashHelper extends Base
      *     axis?: callable(int|float): string,
      *     caption?: string,
      *     labelHeading?: string,
-     *     empty?: string
-     * } $chart `partial` names a last point that is still filling. `marks` and `bands` count points from 0.
+     *     empty?: string,
+     *     shape?: 'line'|'steps',
+     *     scale?: 'zero'|'fit',
+     *     lines?: list<array{value: int|float, text: string}>
+     * } $chart 'steps' is for a value that holds until it changes, such as a price. 'fit' starts the axis near the lowest
+     *     value and says so; the area is left out, because its height would mean nothing. `lines` are drawn across.
+     *      `partial` names a last point that is still filling. `marks` and `bands` count points from 0.
      */
     public function chart(array $chart): string
     {
@@ -102,7 +117,15 @@ class DashHelper extends Base
         $show = static fn (int|float|null $v): string => $v === null ? Scale::DASH : $format($v);
         $name = $this->e($chart['name']);
         $compareName = $before === null ? '' : $this->e($chart['compare']['name']);
-        ['max' => $max, 'ticks' => $ticks] = Scale::ticks(max([...$known, ...array_filter($before ?? [], is_numeric(...))]));
+        $lines = array_values($chart['lines'] ?? []);
+        $all = [...$known, ...array_filter($before ?? [], is_numeric(...)), ...array_column($lines, 'value')];
+        $fit = ($chart['scale'] ?? 'zero') === 'fit';
+        $range = $fit ? Scale::ticksRange(min($all), max($all)) : Scale::ticks(max($all)) + ['min' => 0];
+        // Everything below is measured from the bottom of the axis.
+        ['min' => $low, 'ticks' => $ticks] = $range;
+        $max = $range['max'] - $low;
+        $up = static fn (?array $list): ?array => $list === null ? null : array_map(static fn (int|float|null $v): int|float|null => $v === null ? null : $v - $low, $list);
+        $draw = ($chart['shape'] ?? 'line') === 'steps' ? Scale::steps(...) : Scale::line(...);
         [$w, $h, $last] = [1000, 300, $count - 1];
         $x = static fn (int $i): float => $last > 0 ? round(100 * $i / $last, 1) : 50.0;
         $partial = $last > 0 && isset($chart['partial']);
@@ -119,7 +142,7 @@ class DashHelper extends Base
         }
 
         $percent = static fn (array $list): array => array_map(static fn (int|float|null $v): ?float => $v === null ? null : Scale::pct($v, $max), $list);
-        $data = ['y' => $percent($values)] + ($before === null ? [] : ['z' => $percent($before)]);
+        $data = ['y' => $percent($up($values))] + ($before === null ? [] : ['z' => $percent($up($before))]);
         foreach ($marks as $mark) {
             $data['a'][$mark['at']][] = $mark['text'];
         }
@@ -132,21 +155,28 @@ class DashHelper extends Base
         $legend = '<span><i class="kd-ln"></i>' . $name . '</span>'
             . ($before === null ? '' : '<span><i class="kd-ln old"></i>' . $compareName . '</span>')
             . ($partial ? '<span><i class="kd-ln part"></i>' . $this->e($chart['partial']) . '</span>' : '')
+            . implode('', array_map(fn (array $l): string => '<span><i class="kd-ln goal"></i>' . $this->e($l['text']) . '</span>', $lines))
+            . ($fit && $low > 0 ? '<span class="kd-cap">' . $this->e(e('The axis starts at %s', $axis($low))) . '</span>' : '')
             . (isset($chart['caption']) ? '<span class="kd-cap">' . $this->e($chart['caption']) . '</span>' : '');
 
         $grid = $ys = '';
         $gutter = 42;
         foreach ($ticks as $tick) {
             $gutter = max($gutter, 7 * mb_strlen($axis($tick)) + 12);
-            $grid .= 'M0,' . round($h - $tick / $max * $h, 1) . 'H' . $w;
-            $ys .= '<span style="bottom:' . Scale::pct($tick, $max) . '%">' . $this->e($axis($tick)) . '</span>';
+            $grid .= 'M0,' . round($h - ($tick - $low) / $max * $h, 1) . 'H' . $w;
+            $ys .= '<span style="bottom:' . Scale::pct($tick - $low, $max) . '%">' . $this->e($axis($tick)) . '</span>';
+        }
+        $goals = '';
+        foreach ($lines as $line) {
+            $goals .= 'M0,' . round($h - ($line['value'] - $low) / $max * $h, 1) . 'H' . $w;
         }
         $path = static fn (string $class, string $d): string => $d === '' ? '' : '<path class="' . $class . '" d="' . $d . '"/>';
         $svg = '<svg viewBox="0 0 ' . $w . ' ' . $h . '" preserveAspectRatio="none"' . self::HIDDEN . '>' . $path('kd-gl', $grid)
-            . $path('kd-area', Scale::area($values, $w, $h, $max, 0, $solid))
-            . ($before === null ? '' : $path('kd-old', Scale::line($before, $w, $h, $max)))
-            . $path('kd-cur', Scale::line($values, $w, $h, $max, 0, $solid))
-            . ($partial ? $path('kd-cur part', Scale::line($values, $w, $h, $max, $solid, $last)) : '') . '</svg>';
+            . ($fit || ($chart['shape'] ?? 'line') === 'steps' ? '' : $path('kd-area', Scale::area($values, $w, $h, $max, 0, $solid)))
+            . ($before === null ? '' : $path('kd-old', $draw($up($before), $w, $h, $max)))
+            . $path('kd-goal', $goals)
+            . $path('kd-cur', $draw($up($values), $w, $h, $max, 0, $solid))
+            . ($partial ? $path('kd-cur part', $draw($up($values), $w, $h, $max, $solid, $last)) : '') . '</svg>';
 
         $xs = '';
         for ($i = $last, $step = (int) ceil($count / 6); $i >= 0; $i -= $step) {
