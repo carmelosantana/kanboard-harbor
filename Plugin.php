@@ -335,8 +335,15 @@ class Plugin extends Base
         // Core's asset hook takes static paths. Register them after the router dispatches.
         $this->on('app.bootstrap', function (): void {
             $controller = $this->router->getController();
-            $plugin = $this->router->getPlugin();
-            (new ModuleLoader($this->hook, $this->logger))->register($controller, $plugin === '' ? null : $plugin);
+            $plugin = $this->router->getPlugin() ?: null;
+            $loader = new ModuleLoader($this->hook, $this->logger);
+            $loader->register($controller, $plugin);
+
+            // Proxy and remember-me logins can establish the session after bootstrap
+            // and render the signed-in layout in this same request.
+            if (!$this->userSession->isLogged()) {
+                $this->on(AuthenticationManager::EVENT_SUCCESS, static fn () => $loader->register($controller, $plugin));
+            }
 
             if (in_array($controller, ['AuthController', 'TwoFactorController'], true)) {
                 $this->hook->on('template:layout:css', [

@@ -9,6 +9,8 @@ final class ModuleLoader
 {
     private const MODULES = ['board', 'activity', 'float', 'chat', 'charts', 'dash', 'ops', 'nav', 'media', 'panes', 'settings', 'phone', 'dock', 'shell'];
 
+    private array $registered = [];
+
     public function __construct(
         private readonly Hook $hook,
         private readonly LoggerInterface $logger,
@@ -24,17 +26,16 @@ final class ModuleLoader
             array_unshift($requested, 'float');
         }
 
-        $registered = [];
         foreach ($requested as $module) {
             if (!in_array($module, self::MODULES, true)) {
                 $this->logger->warning('Harbor skipped an unknown kit:modules name.', ['module' => is_string($module) ? $module : get_debug_type($module)]);
                 continue;
             }
-            if (isset($registered[$module])) {
+            if (isset($this->registered[$module])) {
                 continue;
             }
 
-            $registered[$module] = true;
+            $this->registered[$module] = true;
             foreach (['css', 'js'] as $type) {
                 $path = "$type/kit-$module.$type";
                 if (is_file($this->assetDirectory . '/' . $path)) {

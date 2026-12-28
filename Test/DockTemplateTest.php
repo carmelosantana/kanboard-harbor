@@ -3,14 +3,41 @@
 require_once 'tests/units/Base.php';
 
 use Kanboard\Core\Http\Router;
+use Kanboard\Core\Security\AuthenticationManager;
 use Kanboard\Core\Translator;
+use Kanboard\Event\AuthSuccessEvent;
 use Kanboard\Plugin\Harbor\Plugin;
 use KanboardTests\units\Base;
+use Symfony\Contracts\EventDispatcher\Event;
 
 class DockTemplateTest extends Base
 {
     private const DOCK = '//nav[@data-slot="dock"]';
     private const NAV_URL = '/fixture/nav?q=&quot;';
+
+    public function testFirstDashboardLoadsSignedInAssetsAfterProxyLogin(): void
+    {
+        $this->initializeDock(signedIn: false);
+        $hook = $this->container['hook'];
+        $hook->on('kit:modules', static fn (): array => ['charts']);
+        $this->dispatcher->dispatch(new Event(), 'app.bootstrap');
+        $this->assertSame('', $this->renderDock());
+
+        $this->container['userSession']->initialize($this->container['userModel']->getById(1));
+        $this->dispatcher->dispatch(new AuthSuccessEvent('ReverseProxy'), AuthenticationManager::EVENT_SUCCESS);
+        $this->assertStringContainsString('data-slot="dock"', $this->renderDock());
+        foreach (['css', 'js'] as $type) {
+            $assets = array_count_values(array_column($hook->getListeners('template:layout:' . $type), 'template'));
+            $modules = ['charts', 'phone', 'float', 'shell'];
+            if ($type === 'js') {
+                $modules[] = 'dock';
+            }
+            foreach ($modules as $module) {
+                $path = "plugins/Harbor/Assets/$type/kit-$module.$type";
+                $this->assertSame(1, $assets[$path] ?? 0, $path);
+            }
+        }
+    }
 
     public function testRendersDockForSignedInUser(): void
     {
