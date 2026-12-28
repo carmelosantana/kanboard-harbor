@@ -433,7 +433,7 @@ class Plugin extends Base
      */
     public function getPluginVersion(): string
     {
-        return '2.11.0';
+        return '2.11.1';
     }
 
     /**
